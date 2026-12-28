@@ -9,7 +9,7 @@ import struct
 from pathlib import Path
 
 OUT = Path("src/main/resources/assets/createzoetrope/ponder")
-DATA_VERSION = 3955  # Minecraft 1.21.1
+DATA_VERSION = 4790  # Minecraft 26.1.2
 
 
 def encode(value):
@@ -39,9 +39,11 @@ class Schematic:
                 self.put(x, 0, z, "minecraft:snow_block" if (x + z) % 2 else "minecraft:white_concrete")
 
     def put(self, x, y, z, name, nbt=None, /, **properties):
-        state = {"Name": name}
+        # Ponder reads schematics as they are, without Minecraft's usual conversion to the running version.
+        # Minecraft 26.3 renamed these keys, so both spellings are written and each version finds its own.
+        state = {"Name": name, "id": name}
         if properties:
-            state["Properties"] = {k: str(v) for k, v in properties.items()}
+            state["Properties"] = state["properties"] = {k: str(v) for k, v in properties.items()}
         if state not in self.palette:
             self.palette.append(state)
         block = {"pos": [x, y, z], "state": self.palette.index(state)}
