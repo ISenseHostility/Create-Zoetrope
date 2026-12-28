@@ -24,7 +24,7 @@ public class ProjectionLensItem extends BlockItem {
         if (center == null)
             return context;
         Vec3 offset = context.getClickLocation().subtract(Vec3.atCenterOf(center));
-        Direction side = Direction.getNearest(offset.x, 0, offset.z);
+        Direction side = Direction.getApproximateNearest(offset.x, 0, offset.z);
         BlockPos pos = ProjectionLensBlock.besideZoetrope(center, side);
         return level.getBlockState(pos).canBeReplaced(context) ? BlockPlaceContext.at(context, pos, side) : null;
     }

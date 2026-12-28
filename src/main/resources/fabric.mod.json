@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "A shaft-driven turntable that brings twelve items to life. Fill the slots, spin it up, then switch on the strobe.",
+  "authors": [
+    "${mod_author}"
+  ],
+  "contact": {
+    "homepage": "${mod_homepage}",
+    "sources": "https://github.com/ISenseHostility/Create-Zoetrope",
+    "issues": "${mod_issues}"
+  },
+  "license": "${mod_license}",
+  "icon": "${mod_id}.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "createzoetrope.CreateZoetrope"
+    ],
+    "client": [
+      "createzoetrope.client.CreateZoetropeClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": "${fabric_loader_version_range}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version_range}",
+    "java": ">=${java_version}",
+    "create": "${create_version_range}"
+  }
+}

@@ -1,89 +1,90 @@
 package createzoetrope;
 
 import java.util.List;
+import java.util.function.Function;
 
-import com.simibubi.create.AllCreativeModeTabs;
-import com.simibubi.create.api.stress.BlockStressValues;
+import com.zurrtum.create.AllCreativeModeTabs;
+import com.zurrtum.create.api.stress.BlockStressValues;
 
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.level.material.PushReaction;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
-@Mod(CreateZoetrope.ID)
-public class CreateZoetrope {
+public class CreateZoetrope implements ModInitializer {
     public static final String ID = "createzoetrope";
 
     /** Stress per RPM: a single hand crank or water wheel can run one comfortably. */
     private static final double STRESS_IMPACT = 2.0;
 
-    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
-    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
-    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-        DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
-    private static final DeferredRegister.DataComponents COMPONENTS =
-        DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
+    /** How each frame is posed. The items themselves use the vanilla container component. */
+    public static final DataComponentType<List<FramePose>> POSES = Registry.register(
+        BuiltInRegistries.DATA_COMPONENT_TYPE, id("poses"), DataComponentType.<List<FramePose>>builder()
+            .persistent(FramePose.CODEC.sizeLimitedListOf(ZoetropeBlockEntity.SLOTS))
+            .networkSynchronized(FramePose.STREAM_CODEC.apply(ByteBufCodecs.list(ZoetropeBlockEntity.SLOTS)))
+            .build());
 
-    public static final DeferredBlock<ZoetropeBlock> ZOETROPE = BLOCKS.register("zoetrope",
-        () -> new ZoetropeBlock(properties()
-            .lightLevel(state -> state.getValue(ZoetropeBlock.POWERED) ? 12 : 0)));
+    public static final ZoetropeBlock ZOETROPE = block("zoetrope", ZoetropeBlock::new, properties()
+        .lightLevel(state -> state.getValue(ZoetropeBlock.POWERED) ? 12 : 0));
 
-    public static final DeferredBlock<ZoetropeEdgeBlock> ZOETROPE_EDGE = BLOCKS.register("zoetrope_edge",
-        () -> new ZoetropeEdgeBlock(properties().noLootTable()));
+    public static final ZoetropeEdgeBlock ZOETROPE_EDGE = block("zoetrope_edge", ZoetropeEdgeBlock::new,
+        properties().noLootTable());
 
-    public static final DeferredItem<ZoetropeItem> ZOETROPE_ITEM =
-        ITEMS.registerItem("zoetrope", properties -> new ZoetropeItem(ZOETROPE.get(), properties));
-
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ZoetropeBlockEntity>> ZOETROPE_BE =
-        BLOCK_ENTITIES.register("zoetrope",
-            () -> BlockEntityType.Builder.of(ZoetropeBlockEntity::new, ZOETROPE.get()).build(null));
-
-    public static final DeferredBlock<ProjectionLensBlock> PROJECTION_LENS = BLOCKS.register("projection_lens",
-        () -> new ProjectionLensBlock(BlockBehaviour.Properties.of()
+    public static final ProjectionLensBlock PROJECTION_LENS = block("projection_lens", ProjectionLensBlock::new,
+        BlockBehaviour.Properties.of()
             .mapColor(MapColor.STONE)
             .strength(2.0f)
             .sound(SoundType.COPPER)
-            .noOcclusion()));
+            .noOcclusion());
 
-    public static final DeferredItem<ProjectionLensItem> PROJECTION_LENS_ITEM =
-        ITEMS.registerItem("projection_lens", properties -> new ProjectionLensItem(PROJECTION_LENS.get(), properties));
+    /** The game would list the items inside by itself, but the item has its own line for them. */
+    public static final ZoetropeItem ZOETROPE_ITEM = item("zoetrope",
+        properties -> new ZoetropeItem(ZOETROPE, properties.component(DataComponents.TOOLTIP_DISPLAY,
+            TooltipDisplay.DEFAULT.withHidden(DataComponents.CONTAINER, true))));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProjectionLensBlockEntity>> PROJECTION_LENS_BE =
-        BLOCK_ENTITIES.register("projection_lens",
-            () -> BlockEntityType.Builder.of(ProjectionLensBlockEntity::new, PROJECTION_LENS.get()).build(null));
+    public static final ProjectionLensItem PROJECTION_LENS_ITEM = item("projection_lens",
+        properties -> new ProjectionLensItem(PROJECTION_LENS, properties));
 
-    /** How each frame is posed. The items themselves use the vanilla container component. */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<FramePose>>> POSES =
-        COMPONENTS.registerComponentType("poses", builder -> builder
-            .persistent(FramePose.CODEC.sizeLimitedListOf(ZoetropeBlockEntity.SLOTS))
-            .networkSynchronized(FramePose.STREAM_CODEC.apply(ByteBufCodecs.list(ZoetropeBlockEntity.SLOTS))));
+    public static final BlockEntityType<ZoetropeBlockEntity> ZOETROPE_BE =
+        blockEntity("zoetrope", FabricBlockEntityTypeBuilder.create(ZoetropeBlockEntity::new, ZOETROPE));
 
-    public CreateZoetrope(IEventBus modBus) {
-        BLOCKS.register(modBus);
-        ITEMS.register(modBus);
-        BLOCK_ENTITIES.register(modBus);
-        COMPONENTS.register(modBus);
-        modBus.addListener(CreateZoetrope::commonSetup);
-        modBus.addListener(CreateZoetrope::fillCreativeTab);
-        modBus.addListener(CreateZoetrope::registerPayloads);
+    public static final BlockEntityType<ProjectionLensBlockEntity> PROJECTION_LENS_BE =
+        blockEntity("projection_lens", FabricBlockEntityTypeBuilder.create(ProjectionLensBlockEntity::new, PROJECTION_LENS));
+
+    @Override
+    public void onInitialize() {
+        BlockStressValues.IMPACTS.register(ZOETROPE, () -> STRESS_IMPACT);
+
+        CreativeModeTabEvents.modifyOutputEvent(AllCreativeModeTabs.BASE_GROUP).register(output -> {
+            output.accept(ZOETROPE_ITEM);
+            output.accept(PROJECTION_LENS_ITEM);
+        });
+
+        PayloadTypeRegistry.serverboundPlay().register(SetPosePayload.TYPE, SetPosePayload.STREAM_CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SetPosePayload.TYPE,
+            (payload, context) -> payload.handle(context.player()));
     }
 
-    public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(ID, path);
     }
 
     private static BlockBehaviour.Properties properties() {
@@ -94,21 +95,24 @@ public class CreateZoetrope {
             .noOcclusion()
             // the drum is too thin to count as solid by itself, and water would wash it away
             .forceSolidOn()
-            .pushReaction(PushReaction.BLOCK);
+            // the constant for blocks that pistons can't move has a new name in 26.3, so borrow it from one
+            .pushReaction(Blocks.OBSIDIAN.defaultBlockState().getPistonPushReaction());
     }
 
-    private static void commonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> BlockStressValues.IMPACTS.register(ZOETROPE.get(), () -> STRESS_IMPACT));
+    private static <T extends Block> T block(String name, Function<BlockBehaviour.Properties, T> factory,
+                                             BlockBehaviour.Properties properties) {
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id(name));
+        return Registry.register(BuiltInRegistries.BLOCK, key, factory.apply(properties.setId(key)));
     }
 
-    private static void fillCreativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey().equals(AllCreativeModeTabs.BASE_CREATIVE_TAB.getKey())) {
-            event.accept(ZOETROPE_ITEM);
-            event.accept(PROJECTION_LENS_ITEM);
-        }
+    private static <T extends Item> T item(String name, Function<Item.Properties, T> factory) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key,
+            factory.apply(new Item.Properties().setId(key).useBlockDescriptionPrefix()));
     }
 
-    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(SetPosePayload.TYPE, SetPosePayload.STREAM_CODEC, SetPosePayload::handle);
+    private static <T extends BlockEntity> BlockEntityType<T> blockEntity(String name,
+                                                                          FabricBlockEntityTypeBuilder<T> builder) {
+        return Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id(name), builder.build());
     }
 }

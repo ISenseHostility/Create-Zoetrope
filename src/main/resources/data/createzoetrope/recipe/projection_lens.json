@@ -1,24 +1,11 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [
-    " C ",
-    "CGC",
-    " A "
-  ],
+  "pattern": [" C ", "CGC", " A "],
   "key": {
-    "C": {
-      "item": "minecraft:copper_ingot"
-    },
-    "G": {
-      "tag": "c:glass_blocks/colorless"
-    },
-    "A": {
-      "item": "create:andesite_alloy"
-    }
+    "C": "minecraft:copper_ingot",
+    "G": "#c:glass_blocks/colorless",
+    "A": "create:andesite_alloy"
   },
-  "result": {
-    "id": "createzoetrope:projection_lens",
-    "count": 1
-  }
+  "result": { "id": "createzoetrope:projection_lens" }
 }

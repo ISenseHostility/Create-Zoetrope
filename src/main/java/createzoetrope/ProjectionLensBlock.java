@@ -1,26 +1,28 @@
 package createzoetrope;
 
-import com.mojang.serialization.MapCodec;
-import com.simibubi.create.content.equipment.wrench.IWrenchable;
-import com.simibubi.create.foundation.block.IBE;
+import com.zurrtum.create.content.equipment.wrench.IWrenchable;
+import com.zurrtum.create.foundation.block.IBE;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Sits against one side of a zoetrope and throws the frames passing that side onto the wall it faces. */
-public class ProjectionLensBlock extends HorizontalDirectionalBlock implements IBE<ProjectionLensBlockEntity>, IWrenchable {
-    private static final MapCodec<ProjectionLensBlock> CODEC = simpleCodec(ProjectionLensBlock::new);
+public class ProjectionLensBlock extends Block implements IBE<ProjectionLensBlockEntity>, IWrenchable {
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+
     private static final VoxelShape ALONG_Z = Block.box(3, 0, 0, 13, 14, 16);
     private static final VoxelShape ALONG_X = Block.box(0, 0, 3, 16, 14, 13);
 
@@ -30,11 +32,6 @@ public class ProjectionLensBlock extends HorizontalDirectionalBlock implements I
     public ProjectionLensBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
-    }
-
-    @Override
-    protected MapCodec<ProjectionLensBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -72,8 +69,13 @@ public class ProjectionLensBlock extends HorizontalDirectionalBlock implements I
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        IBE.onRemove(state, level, pos, newState);
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
@@ -88,6 +90,6 @@ public class ProjectionLensBlock extends HorizontalDirectionalBlock implements I
 
     @Override
     public BlockEntityType<? extends ProjectionLensBlockEntity> getBlockEntityType() {
-        return CreateZoetrope.PROJECTION_LENS_BE.get();
+        return CreateZoetrope.PROJECTION_LENS_BE;
     }
 }

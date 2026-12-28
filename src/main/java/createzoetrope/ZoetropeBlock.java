@@ -1,11 +1,14 @@
 package createzoetrope;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import com.simibubi.create.content.kinetics.base.KineticBlock;
-import com.simibubi.create.foundation.block.IBE;
+import com.zurrtum.create.AllItemTags;
+import com.zurrtum.create.content.kinetics.base.KineticBlock;
+import com.zurrtum.create.foundation.block.IBE;
 
-import createzoetrope.client.PoseScreen;
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
@@ -13,7 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -22,17 +24,15 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.Tags;
 
 /**
  * The centre of the zoetrope, which takes the shaft from below and holds the block entity. The drum is
@@ -42,6 +42,10 @@ import net.neoforged.neoforge.common.Tags;
 public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEntity> {
     /** Whether the strobe is on. */
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+
+    /** Opens the wrench screen for a slot. Set by the client, as a server doesn't have any screens. */
+    public static BiConsumer<ZoetropeBlockEntity, Integer> poseScreen = (zoetrope, slot) -> {
+    };
 
     public ZoetropeBlock(Properties properties) {
         super(properties);
@@ -68,7 +72,7 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     // Footprint
 
     /** The centre of the zoetrope that a block belongs to, or null if it isn't part of one. */
-    public static BlockPos centerAt(BlockGetter level, BlockPos pos) {
+    public static @Nullable BlockPos centerAt(BlockGetter level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (state.is(CreateZoetrope.ZOETROPE))
             return pos;
@@ -84,7 +88,7 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     }
 
     @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
+    public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         boolean[] blocked = {false};
         forEachEdge(context.getClickedPos(), pos ->
             blocked[0] |= !context.getLevel().getBlockState(pos).canBeReplaced());
@@ -120,10 +124,8 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        super.onRemove(state, level, pos, newState, isMoving);
-        if (state.is(newState.getBlock()))
-            return;
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean isMoving) {
+        super.affectNeighborsAfterRemoval(state, level, pos, isMoving);
         forEachEdge(pos, edgePos -> {
             BlockState edge = level.getBlockState(edgePos);
             if (edge.is(CreateZoetrope.ZOETROPE_EDGE) && ZoetropeEdgeBlock.centerOf(edgePos, edge).equals(pos))
@@ -134,15 +136,15 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     // Strobe
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos,
-                                   boolean isMoving) {
-        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block,
+                                   @Nullable Orientation orientation, boolean isMoving) {
+        super.neighborChanged(state, level, pos, block, orientation, isMoving);
         updateStrobe(level, pos);
     }
 
     /** The strobe is on when any of the nine blocks is powered, so a lever by the rim works, or a lens needs it. */
     static void updateStrobe(Level level, BlockPos center) {
-        if (level.isClientSide)
+        if (level.isClientSide())
             return;
         BlockState state = level.getBlockState(center);
         if (!state.is(CreateZoetrope.ZOETROPE))
@@ -156,19 +158,19 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     // Interaction
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
-                                              Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
         return useFrame(stack, level, pos, player, hand, hit);
     }
 
     /** Puts in, swaps or takes out the frame that was clicked. */
-    static ItemInteractionResult useFrame(ItemStack held, Level level, BlockPos center, Player player,
-                                          InteractionHand hand, BlockHitResult hit) {
+    static InteractionResult useFrame(ItemStack held, Level level, BlockPos center, Player player,
+                                      InteractionHand hand, BlockHitResult hit) {
         // A lens is fitted to the side instead of being put inside
-        if (held.is(Tags.Items.TOOLS_WRENCH) || held.is(CreateZoetrope.PROJECTION_LENS_ITEM) || !player.mayBuild())
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        if (held.is(AllItemTags.TOOLS_WRENCH) || held.is(CreateZoetrope.PROJECTION_LENS_ITEM) || !player.mayBuild())
+            return InteractionResult.PASS;
         if (!(level.getBlockEntity(center) instanceof ZoetropeBlockEntity zoetrope))
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         return zoetrope.useFrame(held, player, hand, FrameLayout.slotAt(center, hit.getLocation()));
     }
 
@@ -181,8 +183,8 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
         Level level = context.getLevel();
         if (!(level.getBlockEntity(center) instanceof ZoetropeBlockEntity zoetrope))
             return InteractionResult.PASS;
-        if (level.isClientSide)
-            PoseScreen.open(zoetrope, FrameLayout.slotAt(center, context.getClickLocation()));
+        if (level.isClientSide())
+            poseScreen.accept(zoetrope, FrameLayout.slotAt(center, context.getClickLocation()));
         return InteractionResult.SUCCESS;
     }
 
@@ -203,17 +205,16 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     }
 
     static void dropIfCreative(Level level, BlockPos center, Player player) {
-        if (!level.isClientSide && player.isCreative()
+        if (!level.isClientSide() && player.isCreative()
             && level.getBlockEntity(center) instanceof ZoetropeBlockEntity zoetrope && zoetrope.hasFrames())
             popResource(level, center, zoetrope.asItem());
     }
 
     @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos,
-                                       Player player) {
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         return level.getBlockEntity(pos) instanceof ZoetropeBlockEntity zoetrope
             ? zoetrope.asItem()
-            : super.getCloneItemStack(state, target, level, pos, player);
+            : super.getCloneItemStack(level, pos, state, includeData);
     }
 
     // Shape and block entity
@@ -230,17 +231,12 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
-    }
-
-    @Override
     public Class<ZoetropeBlockEntity> getBlockEntityClass() {
         return ZoetropeBlockEntity.class;
     }
 
     @Override
     public BlockEntityType<? extends ZoetropeBlockEntity> getBlockEntityType() {
-        return CreateZoetrope.ZOETROPE_BE.get();
+        return CreateZoetrope.ZOETROPE_BE;
     }
 }

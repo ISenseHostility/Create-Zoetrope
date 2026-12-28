@@ -6,7 +6,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** Sent by the wrench screen to pose one frame. */
 public record SetPosePayload(BlockPos pos, int slot, FramePose pose) implements CustomPacketPayload {
@@ -26,8 +25,7 @@ public record SetPosePayload(BlockPos pos, int slot, FramePose pose) implements 
         return TYPE;
     }
 
-    void handle(IPayloadContext context) {
-        Player player = context.player();
+    void handle(Player player) {
         if (slot < 0 || slot >= ZoetropeBlockEntity.SLOTS || !canEdit(player, pos))
             return;
         if (player.level().getBlockEntity(pos) instanceof ZoetropeBlockEntity zoetrope)
@@ -39,6 +37,6 @@ public record SetPosePayload(BlockPos pos, int slot, FramePose pose) implements 
             && player.mayBuild()
             && player.level().isLoaded(pos)
             && player.level().mayInteract(player, pos)
-            && player.canInteractWithBlock(pos, EXTRA_REACH);
+            && player.isWithinBlockInteractionRange(pos, EXTRA_REACH);
     }
 }

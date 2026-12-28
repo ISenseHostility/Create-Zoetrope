@@ -8,17 +8,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
-import com.simibubi.create.foundation.utility.CreateLang;
+import com.zurrtum.create.content.kinetics.base.KineticBlockEntity;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -27,8 +24,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
@@ -38,7 +36,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 public class ZoetropeBlockEntity extends KineticBlockEntity {
     public static final int SLOTS = 12;
@@ -51,7 +50,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     private final Set<UUID> sentMapsTo = new HashSet<>();
 
     public ZoetropeBlockEntity(BlockPos pos, BlockState state) {
-        super(CreateZoetrope.ZOETROPE_BE.get(), pos, state);
+        super(CreateZoetrope.ZOETROPE_BE, pos, state);
         Arrays.fill(poses, FramePose.DEFAULT);
     }
 
@@ -69,11 +68,12 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
 
     /** Whether there is anything here worth keeping: items, or poses someone spent time on. */
     public boolean hasFrames() {
-        return hasItems() || hasPoses();
+        return countFrames() > 0 || hasPoses();
     }
 
-    private boolean hasItems() {
-        return frames.stream().anyMatch(stack -> !stack.isEmpty());
+    /** How many of the slots have an item in them. */
+    public int countFrames() {
+        return (int) frames.stream().filter(stack -> !stack.isEmpty()).count();
     }
 
     private boolean hasPoses() {
@@ -101,16 +101,16 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     }
 
     /** Never passes the click on, so that a miss can't place the block in the player's other hand. */
-    ItemInteractionResult useFrame(ItemStack held, Player player, InteractionHand hand, int slot) {
+    InteractionResult useFrame(ItemStack held, Player player, InteractionHand hand, int slot) {
         ItemStack existing = getFrame(slot);
         if (held.isEmpty() ? existing.isEmpty() : ItemStack.isSameItemSameComponents(held, existing))
-            return ItemInteractionResult.CONSUME;
+            return InteractionResult.CONSUME;
         if (getSpeed() != 0)
             return refuse(player, "createzoetrope.message.stop_first");
         if (hasContents(held))
             return refuse(player, "createzoetrope.message.no_containers");
-        if (level.isClientSide)
-            return ItemInteractionResult.SUCCESS;
+        if (level.isClientSide())
+            return InteractionResult.SUCCESS;
 
         if (held.isEmpty()) {
             setFrame(slot, ItemStack.EMPTY);
@@ -119,23 +119,28 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
         } else {
             setFrame(slot, held.consumeAndReturn(1, player));
             if (!existing.isEmpty())
-                player.getInventory().placeItemBackInInventory(existing);
+                giveBack(player, existing);
             playSound(SoundEvents.ITEM_FRAME_ADD_ITEM);
         }
-        return ItemInteractionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
+    }
+
+    private static void giveBack(Player player, ItemStack stack) {
+        if (!player.addItem(stack))
+            Containers.dropItemStack(player.level(), player.getX(), player.getY(), player.getZ(), stack);
     }
 
     /** Filled containers are refused, so zoetropes can't be nested inside each other without limit. */
     private static boolean hasContents(ItemStack stack) {
         return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
-                .nonEmptyStream().findAny().isPresent()
+                .nonEmptyItems().iterator().hasNext()
             || !stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).isEmpty();
     }
 
-    private ItemInteractionResult refuse(Player player, String message) {
-        if (!level.isClientSide)
-            player.displayClientMessage(Component.translatable(message).withStyle(ChatFormatting.RED), true);
-        return ItemInteractionResult.CONSUME;
+    private InteractionResult refuse(Player player, String message) {
+        if (!level.isClientSide())
+            player.sendOverlayMessage(Component.translatable(message).withStyle(ChatFormatting.RED));
+        return InteractionResult.CONSUME;
     }
 
     private void playSound(SoundEvent sound) {
@@ -154,7 +159,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     private void sendMaps(ServerLevel level) {
         if (frames.stream().noneMatch(stack -> stack.has(DataComponents.MAP_ID)))
             return;
-        List<ServerPlayer> watching = level.getChunkSource().chunkMap.getPlayers(new ChunkPos(worldPosition), false);
+        List<ServerPlayer> watching = level.getChunkSource().chunkMap.getPlayers(ChunkPos.containing(worldPosition), false);
         Set<UUID> watchingIds = new HashSet<>();
         for (ServerPlayer player : watching) {
             watchingIds.add(player.getUUID());
@@ -174,19 +179,18 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     // Saving
 
     @Override
-    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.write(tag, registries, clientPacket);
-        ContainerHelper.saveAllItems(tag, frames, registries);
-        FramePose.CODEC.listOf().encodeStart(NbtOps.INSTANCE, Arrays.asList(poses))
-            .ifSuccess(list -> tag.put("Poses", list));
+    protected void write(ValueOutput output, boolean clientPacket) {
+        super.write(output, clientPacket);
+        ContainerHelper.saveAllItems(output, frames);
+        output.store("Poses", FramePose.CODEC.listOf(), Arrays.asList(poses));
     }
 
     @Override
-    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.read(tag, registries, clientPacket);
+    protected void read(ValueInput input, boolean clientPacket) {
+        super.read(input, clientPacket);
         Collections.fill(frames, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(tag, frames, registries);
-        setPoses(FramePose.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Poses")).result().orElse(List.of()));
+        ContainerHelper.loadAllItems(input, frames);
+        setPoses(input.read("Poses", FramePose.CODEC.listOf()).orElse(List.of()));
         sentMapsTo.clear();
     }
 
@@ -197,7 +201,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
 
     /** This zoetrope as an item, with its frames still inside. */
     public ItemStack asItem() {
-        ItemStack stack = new ItemStack(CreateZoetrope.ZOETROPE_ITEM.get());
+        ItemStack stack = new ItemStack(CreateZoetrope.ZOETROPE_ITEM);
         stack.applyComponents(collectComponents());
         return stack;
     }
@@ -206,44 +210,23 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         // Left out when there is nothing to keep, so that emptied zoetropes stack with new ones
-        if (hasItems())
+        if (countFrames() > 0)
             components.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(frames));
         if (hasPoses())
-            components.set(CreateZoetrope.POSES.get(), new ArrayList<>(Arrays.asList(poses)));
+            components.set(CreateZoetrope.POSES, new ArrayList<>(Arrays.asList(poses)));
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput components) {
+    protected void applyImplicitComponents(DataComponentGetter components) {
         super.applyImplicitComponents(components);
         components.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(frames);
-        setPoses(components.getOrDefault(CreateZoetrope.POSES.get(), List.of()));
+        setPoses(components.getOrDefault(CreateZoetrope.POSES, List.of()));
     }
 
     @Override
     @SuppressWarnings("deprecation")
-    public void removeComponentsFromTag(CompoundTag tag) {
-        tag.remove("Items");
-        tag.remove("Poses");
-    }
-
-    // Display
-
-    @Override
-    public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
-        long filled = frames.stream().filter(stack -> !stack.isEmpty()).count();
-        CreateLang.builder().add(Component.translatable("createzoetrope.goggles.header")).forGoggles(tooltip);
-        CreateLang.builder().add(Component.translatable("createzoetrope.goggles.frames", filled, SLOTS))
-            .style(ChatFormatting.GRAY).forGoggles(tooltip, 1);
-        CreateLang.builder().add(Component.translatable("createzoetrope.goggles.rate",
-                String.format("%.1f", FrameLayout.framesPerSecond(getSpeed()))))
-            .style(ChatFormatting.GRAY).forGoggles(tooltip, 1);
-        super.addToGoggleTooltip(tooltip, isPlayerSneaking);
-        return true;
-    }
-
-    @Override
-    protected AABB createRenderBoundingBox() {
-        // The drum is three blocks wide, and raised frames can stick out of the top
-        return new AABB(worldPosition).inflate(1, 0, 1).expandTowards(0, 1, 0);
+    public void removeComponentsFromTag(ValueOutput output) {
+        output.discard("Items");
+        output.discard("Poses");
     }
 }

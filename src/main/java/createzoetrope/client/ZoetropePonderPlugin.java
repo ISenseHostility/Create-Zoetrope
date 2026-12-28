@@ -1,29 +1,30 @@
 package createzoetrope.client;
 
-import com.simibubi.create.infrastructure.ponder.AllCreatePonderTags;
+import com.zurrtum.create.client.infrastructure.ponder.AllCreatePonderTags;
+import com.zurrtum.create.client.ponder.api.registration.PonderPlugin;
+import com.zurrtum.create.client.ponder.api.registration.PonderSceneRegistrationHelper;
+import com.zurrtum.create.client.ponder.api.registration.PonderTagRegistrationHelper;
 
 import createzoetrope.CreateZoetrope;
-import net.createmod.ponder.api.registration.PonderPlugin;
-import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
-import net.createmod.ponder.api.registration.PonderTagRegistrationHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class ZoetropePonderPlugin implements PonderPlugin {
+    private static final Identifier ZOETROPE = CreateZoetrope.id("zoetrope");
+    private static final Identifier PROJECTION_LENS = CreateZoetrope.id("projection_lens");
+
     @Override
     public String getModId() {
         return CreateZoetrope.ID;
     }
 
     @Override
-    public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
-        ResourceLocation zoetrope = CreateZoetrope.ZOETROPE.getId();
-        ResourceLocation lens = CreateZoetrope.PROJECTION_LENS.getId();
-        helper.addStoryBoard(zoetrope, "zoetrope", ZoetropeScenes::animating, AllCreatePonderTags.KINETIC_APPLIANCES);
-        helper.forComponents(zoetrope, lens).addStoryBoard("projection_lens", ZoetropeScenes::projecting);
+    public void registerScenes(PonderSceneRegistrationHelper<Identifier> helper) {
+        helper.addStoryBoard(ZOETROPE, "zoetrope", ZoetropeScenes::animating, AllCreatePonderTags.KINETIC_APPLIANCES);
+        helper.forComponents(ZOETROPE, PROJECTION_LENS).addStoryBoard("projection_lens", ZoetropeScenes::projecting);
     }
 
     @Override
-    public void registerTags(PonderTagRegistrationHelper<ResourceLocation> helper) {
-        helper.addToTag(AllCreatePonderTags.KINETIC_APPLIANCES).add(CreateZoetrope.ZOETROPE.getId());
+    public void registerTags(PonderTagRegistrationHelper<Identifier> helper) {
+        helper.addToTag(AllCreatePonderTags.KINETIC_APPLIANCES).add(ZOETROPE);
     }
 }

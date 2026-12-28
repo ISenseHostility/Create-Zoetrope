@@ -1,18 +1,18 @@
 package createzoetrope.client;
 
-import com.simibubi.create.AllItems;
-import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
+import com.zurrtum.create.AllItems;
+import com.zurrtum.create.catnip.math.Pointing;
+import com.zurrtum.create.client.foundation.ponder.CreateSceneBuilder;
+import com.zurrtum.create.client.ponder.api.PonderPalette;
+import com.zurrtum.create.client.ponder.api.scene.SceneBuilder;
+import com.zurrtum.create.client.ponder.api.scene.SceneBuildingUtil;
+import com.zurrtum.create.client.ponder.api.scene.Selection;
 
 import createzoetrope.CreateZoetrope;
 import createzoetrope.FramePose;
 import createzoetrope.ProjectionLensBlockEntity;
 import createzoetrope.ZoetropeBlock;
 import createzoetrope.ZoetropeBlockEntity;
-import net.createmod.catnip.math.Pointing;
-import net.createmod.ponder.api.PonderPalette;
-import net.createmod.ponder.api.scene.SceneBuilder;
-import net.createmod.ponder.api.scene.SceneBuildingUtil;
-import net.createmod.ponder.api.scene.Selection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
@@ -67,7 +67,7 @@ public final class ZoetropeScenes {
         }
         scene.idle(30);
 
-        scene.overlay().showControls(front, Pointing.DOWN, 60).rightClick().withItem(AllItems.WRENCH.asStack());
+        scene.overlay().showControls(front, Pointing.DOWN, 60).rightClick().withItem(new ItemStack(AllItems.WRENCH));
         scene.overlay().showText(80)
             .text("Using a Wrench, every frame can be raised, tilted and turned on its own")
             .pointAt(front)
@@ -130,7 +130,7 @@ public final class ZoetropeScenes {
 
         scene.overlay().showControls(util.vector().of(3.9, 2.6, 4.5), Pointing.DOWN, 40)
             .rightClick()
-            .withItem(new ItemStack(CreateZoetrope.PROJECTION_LENS_ITEM.get()));
+            .withItem(new ItemStack(CreateZoetrope.PROJECTION_LENS_ITEM));
         scene.idle(10);
         scene.world().showSection(util.select().fromTo(4, 1, 4, 4, 2, 4), Direction.WEST);
         scene.idle(15);

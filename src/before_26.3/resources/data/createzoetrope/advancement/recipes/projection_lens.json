@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_zoetrope": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "createzoetrope:zoetrope" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "createzoetrope:projection_lens" }
+    }
+  },
+  "requirements": [["has_the_recipe", "has_zoetrope"]],
+  "rewards": { "recipes": ["createzoetrope:projection_lens"] }
+}

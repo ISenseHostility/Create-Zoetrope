@@ -3,16 +3,16 @@ package createzoetrope.client;
 import createzoetrope.FramePose;
 import createzoetrope.SetPosePayload;
 import createzoetrope.ZoetropeBlockEntity;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.client.gui.widget.ExtendedSlider;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The wrench screen: poses one frame at a time, with the drum in view so changes show up as you drag. */
 public class PoseScreen extends Screen {
@@ -28,9 +28,9 @@ public class PoseScreen extends Screen {
 
     private int left;
     private int top;
-    private ExtendedSlider heightSlider;
-    private ExtendedSlider tiltSlider;
-    private ExtendedSlider turnSlider;
+    private PoseSlider heightSlider;
+    private PoseSlider tiltSlider;
+    private PoseSlider turnSlider;
 
     private PoseScreen(ZoetropeBlockEntity zoetrope, int slot) {
         super(Component.translatable("block.createzoetrope.zoetrope"));
@@ -40,7 +40,7 @@ public class PoseScreen extends Screen {
     }
 
     public static void open(ZoetropeBlockEntity zoetrope, int slot) {
-        Minecraft.getInstance().setScreen(new PoseScreen(zoetrope, slot));
+        VersionSpecific.openScreen(new PoseScreen(zoetrope, slot));
     }
 
     int slotBeingEdited(ZoetropeBlockEntity zoetrope) {
@@ -82,14 +82,9 @@ public class PoseScreen extends Screen {
     }
 
     private void showPose() {
-        // Each slider reports back as it is set, so read everything from the pose being shown
-        FramePose shown = pose;
-        boolean wasUnsent = unsent;
-        heightSlider.setValue(shown.height());
-        tiltSlider.setValue(shown.tilt());
-        turnSlider.setValue(shown.turn());
-        pose = shown;
-        unsent = wasUnsent;
+        heightSlider.show(pose.height());
+        tiltSlider.show(pose.tilt());
+        turnSlider.show(pose.turn());
     }
 
     private void select(int newSlot) {
@@ -111,7 +106,7 @@ public class PoseScreen extends Screen {
         if (!unsent)
             return;
         unsent = false;
-        PacketDistributor.sendToServer(new SetPosePayload(zoetrope.getBlockPos(), slot, pose));
+        ClientPlayNetworking.send(new SetPosePayload(zoetrope.getBlockPos(), slot, pose));
     }
 
     @Override
@@ -132,35 +127,65 @@ public class PoseScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         // Kept on top of older updates still arriving from the server, which would make dragging jump back
         zoetrope.previewPose(slot, pose);
         // Just a panel: the usual blur would hide the drum
         graphics.fill(left, top, left + WIDTH, top + HEIGHT, 0xD0101010);
-        graphics.renderOutline(left, top, WIDTH, HEIGHT, 0xFFB98F44);
+        graphics.outline(left, top, WIDTH, HEIGHT, 0xFFB98F44);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         Component title = Component.translatable("createzoetrope.screen.title", slot + 1, ZoetropeBlockEntity.SLOTS);
-        graphics.drawCenteredString(font, title, left + WIDTH / 2, top + 11, 0xFFFFFF);
+        graphics.centeredText(font, title, left + WIDTH / 2, top + 11, 0xFFFFFFFF);
     }
 
-    /** The slider's own getValueInt rounds towards zero, which can land one step short. */
-    private static int round(ExtendedSlider slider) {
-        return (int) Math.round(slider.getValue());
-    }
+    /** A slider over a range of whole numbers, which stops at every so many of them. */
+    private class PoseSlider extends AbstractSliderButton {
+        private final Component name;
+        private final Component unit;
+        private final int min;
+        private final int max;
+        private final int step;
 
-    private class PoseSlider extends ExtendedSlider {
         PoseSlider(int x, int y, int width, String name, Component unit, int min, int max, int step) {
-            super(x, y, width, 18, Component.translatable("createzoetrope.screen." + name), unit,
-                min, max, min, step, 0, true);
+            super(x, y, width, 18, CommonComponents.EMPTY, 0);
+            this.name = Component.translatable("createzoetrope.screen." + name);
+            this.unit = unit;
+            this.min = min;
+            this.max = max;
+            this.step = step;
+        }
+
+        int get() {
+            return (int) Math.round((min + value * (max - min)) / step) * step;
+        }
+
+        void show(int number) {
+            value = (number - min) / (double) (max - min);
+            updateMessage();
+        }
+
+        /** The arrow keys normally move a slider by a pixel, which isn't always enough to reach the next stop. */
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            if (!canChangeValue || !event.isLeft() && !event.isRight())
+                return super.keyPressed(event);
+            setValue(value + (event.isRight() ? step : -step) / (double) (max - min));
+            return true;
         }
 
         @Override
         protected void applyValue() {
-            change(new FramePose(round(heightSlider), round(tiltSlider), round(turnSlider)));
+            show(get());
+            change(new FramePose(heightSlider.get(), tiltSlider.get(), turnSlider.get()));
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Component.empty().append(name).append(String.valueOf(get())).append(unit));
         }
     }
 }
