@@ -1,0 +1,134 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Create: Zoetrope: banner</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { width: 1600px; height: 512px; }
+  .create { position: absolute; left: 566px; top: 78px; }
+  .create .wordmark { font-size: 84px; --o: 6px; }
+  .title { position: absolute; left: 560px; top: 138px; }
+  .title .wordmark { font-size: 208px; --o: 8px; }
+  .tagline {
+    position: absolute; left: 566px; top: 336px;
+    font: 500 32px/1.25 'Pixelify Sans', sans-serif;
+    color: var(--cream);
+    text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink), 4px 4px 0 var(--ink), -4px 4px 0 var(--ink);
+  }
+  .tagline b { color: var(--brass-light); font-weight: 500; }
+  .chips { position: absolute; left: 566px; top: 428px; display: flex; gap: 14px; }
+  .chip { font-size: 20px; padding: 4px 14px 6px; }
+</style>
+</head>
+<body>
+<div id="art">
+  <div class="layer">
+    <div class="create"><div class="wordmark">
+      <span class="back">Create:</span>
+      <span class="front"><i class="cream">Create:</i></span>
+    </div></div>
+    <div class="title"><div class="wordmark">
+      <span class="back">Zoetrope</span>
+      <span class="front"><i class="brass">Zoetrope</i></span>
+    </div></div>
+    <div class="tagline">Twelve items on a spinning drum.<br><b>One little movie on your wall!</b></div>
+    <div class="chips"><span class="chip">Fabric</span><span class="chip">Forge</span><span class="chip">NeoForge</span></div>
+  </div>
+</div>
+<script>
+  const { C, canvas, px, vGradient, glow, draw, S, bounce, cog, turntable, beam, curtain, frame, scaled, mix, reader, rng, dither, ready, param } = PX;
+  const W = 200, H = 64, SCALE = 8;
+  const now = +param('frame', 4); // which of the twelve pictures is showing
+
+  const art = canvas(W, H);
+  const c = art.getContext('2d', { willReadFrequently: true });
+  const FLOOR = 54;
+
+  // The back wall: plum bricks, darkest up by the ceiling.
+  vGradient(c, 0, 0, W, H, [C.w1, C.w2, C.w2, C.w3, C.w3]);
+  const inside = frame(c, W, H, 4, C.ink, null);
+  const inner = (x, y) => inside(x, y) && x > 0 && y > 0 && x < W - 1 && y < H - 1;
+  const wall = (x, y) => inner(x, y) && y < FLOOR;
+  const rand = rng(12);
+  const at = reader(c, W, H);
+  for (let row = 0; row * 5 < FLOOR; row++) {
+    for (let k = -1; k < 20; k++) {
+      const x0 = k * 11 + (row % 2) * 5, y0 = row * 5, tone = rand();
+      for (let x = x0; x < x0 + 11; x++) for (let y = y0; y < y0 + 5; y++) {
+        if (!wall(x, y)) continue;
+        if (y === y0 + 4 || x === x0 + 10) px(c, x, y, mix(at(x, y), C.w0, 0.4));
+        else if (tone < 0.16) px(c, x, y, mix(at(x, y), C.w5, 0.18));
+      }
+    }
+  }
+
+  // Cogwheels turning in the dark behind the drum: one tooth per loop, so it repeats without a jump.
+  const turn = (cx, cy, r, teeth, dir, start, col) => {
+    const angle = start + dir * now / 12 * 2 * Math.PI / teeth;
+    cog(c, cx + 1, cy + 1, r, teeth, angle, { fill: C.w1, light: C.w1, dark: C.w1 }, wall);
+    cog(c, cx, cy, r, teeth, angle, col || { fill: C.w4, light: C.w5, dark: C.w2 }, wall);
+  };
+
+  // Lamplight on the wall around the drum.
+  glow(c, 35, 36, 36, [C.w3, C.w4, C.w5, '#8a4a58'], wall, 0.8);
+  turn(22, 20, 13, 12, 1, 0, { fill: C.w3, light: C.w4, dark: C.w2 });
+  turn(57, 17, 10, 9, -1, 0.1);
+  turn(122, 15, 9, 8, 1, 0.2);
+
+  // The picture: a lit square on the wall.
+  const pic = { x: 157, y: 13, w: 32, h: 33 };
+  glow(c, pic.x + pic.w / 2, pic.y + pic.h / 2, 34, [C.w3, C.w4, C.w5], wall);
+  beam(c, W, H, { x: 66, y0: 42, y1: 44 }, { x: pic.x, y0: pic.y, y1: pic.y + pic.h - 1 }, [0.42, 0.2], wall);
+  for (let y = pic.y; y < pic.y + pic.h; y++) for (let x = pic.x; x < pic.x + pic.w; x++) {
+    const d = Math.hypot((x + 0.5 - pic.x - pic.w / 2) / pic.w, (y + 0.5 - pic.y - pic.h / 2) / pic.h) * 1.5;
+    const brick = y % 5 === 4 || (x + (Math.floor(y / 5) % 2) * 5) % 11 === 0;
+    px(c, x, y, brick ? dither(x, y, d, '#fbeab8', '#eccf8f') : dither(x, y, d, C.lampCore, '#ffe9b4'));
+  }
+  // On it, the ball at the front of the drum, blown up.
+  const t = now / 12, big = S.bouncing(t, 11);
+  draw(c, big, Math.round(pic.x + pic.w / 2 - big.w / 2), Math.round(pic.y + pic.h - 2 - big.h - bounce(t) * (pic.h - 17)));
+
+  // Dust drifting through the light.
+  const motes = rng(31);
+  for (let k = 0; k < 16; k++) {
+    const x = 84 + Math.floor(motes() * 70), f = (x - 66) / (pic.x - 66), y = Math.round(42 + (pic.y - 42) * f + motes() * (2 + 29 * f)), start = Math.floor(motes() * 12);
+    if ((now - start + 12) % 12 < 5) px(c, x, y, C.lampHot);
+  }
+
+  // Floorboards.
+  for (let x = 1; x < W - 1; x++) for (let y = FLOOR; y < H - 1; y++) {
+    if (!inner(x, y)) continue;
+    const near = Math.abs(x - 35) < 40 - (y - FLOOR) * 1.5;
+    let col = y === FLOOR ? C.woodLight : (y - FLOOR) % 3 === 0 ? C.woodDeep : (x * 3 + (Math.floor((y - FLOOR) / 3) % 2) * 40) % 87 < 3 ? C.woodDeep : C.woodDark;
+    if (!near && col !== C.woodDeep) col = y === FLOOR ? C.woodDark : '#4a2c1c';
+    px(c, x, y, col);
+  }
+
+  // The drum on its andesite casing, and the lens on its own.
+  const block = (x0, y0, w, h) => {
+    for (let x = x0; x < x0 + w; x++) for (let y = y0; y < y0 + h; y++) {
+      const edge = x === x0 || y === y0 ? C.a4 : x === x0 + w - 1 || y === y0 + h - 1 ? C.a1 : (x * 5 + y * 3) % 7 === 0 ? C.a2 : C.a3;
+      px(c, x, y, edge);
+    }
+    for (let x = x0 - 1; x <= x0 + w; x++) { px(c, x, y0 - 1, C.ink); px(c, x, y0 + h, C.ink); }
+    for (let y = y0 - 1; y <= y0 + h; y++) { px(c, x0 - 1, y, C.ink); px(c, x0 + w, y, C.ink); }
+  };
+  block(29, 51, 12, 8);
+  turntable(c, 35, 41, { frame: now + 2, rx: 25, ry: 9.5, high: 13, ball: 6 });
+  block(54, 49, 11, 10);
+  draw(c, S.lens(), 49, 37);
+
+  // Curtains: tied back at both ends, with a scalloped edge along the top.
+  const side = (near) => (x) => Math.min(FLOOR + 2, FLOOR + 2 - Math.max(0, near(x)) * 6);
+  curtain(c, 1, 8, side((x) => x - 6), inner, 4);
+  curtain(c, W - 9, 8, side((x) => W - 7 - x), inner, 9);
+  curtain(c, 1, W - 2, (x) => 5 + Math.round(Math.sin(((x + 2) % 14) / 14 * Math.PI) * 3), inner, 7);
+
+  frame(c, W, H, 4, C.ink, null);
+  document.getElementById('art').prepend(scaled(art, SCALE));
+  ready();
+</script>
+</body>
+</html>

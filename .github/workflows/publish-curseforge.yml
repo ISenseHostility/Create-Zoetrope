@@ -1,0 +1,121 @@
+name: publish-curseforge
+# Builds every version of the mod from its branch, runs the in-game tests, and uploads the files to CurseForge.
+#
+# Set these up once, under Settings > Secrets and variables > Actions:
+#   - a secret named CURSEFORGE_TOKEN, with a token from https://legacy.curseforge.com/account/api-tokens
+#   - a variable named CURSEFORGE_PROJECT_ID, with the number under "Project ID" on the CurseForge page
+on:
+  workflow_dispatch:
+    inputs:
+      fabric-26_3:
+        description: 'Fabric 26.3'
+        type: boolean
+        default: true
+      fabric-26_2:
+        description: 'Fabric 26.2'
+        type: boolean
+        default: true
+      fabric-26_1:
+        description: 'Fabric 26.1.2'
+        type: boolean
+        default: true
+      neoforge-1_21_1:
+        description: 'NeoForge 1.21.1'
+        type: boolean
+        default: true
+      forge-1_20_1:
+        description: 'Forge and NeoForge 1.20.1 (one file)'
+        type: boolean
+        default: true
+      fabric-1_20_1:
+        description: 'Fabric 1.20.1'
+        type: boolean
+        default: true
+      release-type:
+        description: 'Release type'
+        type: choice
+        options: [release, beta, alpha]
+        default: release
+      dry-run:
+        description: 'Dry run: check everything, but upload nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Check the token and the project ID
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          failed=0
+          if [ -z "$CURSEFORGE_TOKEN" ]; then
+            echo "::error::Add a repository secret named CURSEFORGE_TOKEN with your CurseForge API token."
+            failed=1
+          fi
+          if ! [[ "$CURSEFORGE_PROJECT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Add a repository variable named CURSEFORGE_PROJECT_ID with the number of the CurseForge project."
+            failed=1
+          fi
+          exit $failed
+      - name: Pick the files to publish
+        id: matrix
+        env:
+          INPUTS: ${{ toJson(inputs) }}
+        run: |
+          matrix=$(jq -nc --argjson inputs "$INPUTS" '[
+            {id: "fabric-26_3",     name: "Fabric 26.3",     ref: "latest", java: "25", tests: "runGameTestServer -Pmc=26.3", publish: "curseforge -Pmc=26.3"},
+            {id: "fabric-26_2",     name: "Fabric 26.2",     ref: "latest", java: "25", tests: "runGameTestServer -Pmc=26.2", publish: "curseforge -Pmc=26.2"},
+            {id: "fabric-26_1",     name: "Fabric 26.1.2",   ref: "latest", java: "25", tests: "runGameTestServer -Pmc=26.1", publish: "curseforge -Pmc=26.1"},
+            {id: "neoforge-1_21_1", name: "NeoForge 1.21.1", ref: "1.21.1", java: "21", tests: "runGameTestServer", publish: "curseforge"},
+            {id: "forge-1_20_1",    name: "Forge and NeoForge 1.20.1", ref: "1.20.1", java: "21", tests: ":forge:runGameTestServer", publish: ":forge:curseforge"},
+            {id: "fabric-1_20_1",   name: "Fabric 1.20.1",   ref: "1.20.1", java: "21", tests: ":fabric:runGameTestServer", publish: ":fabric:curseforge"}
+          ] | map(select(.id as $id | $inputs[$id] | tostring == "true"))')
+          if [ "$matrix" = "[]" ]; then
+            echo "::error::Nothing to publish: tick at least one version."
+            exit 1
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: prepare
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: Checkout ${{ matrix.ref }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - name: Validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v3
+      # The last one listed is the one Gradle runs on. 1.20.1 is compiled for Java 17.
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: |
+            17
+            ${{ matrix.java }}
+          distribution: temurin
+          cache: 'gradle'
+      - name: Make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: Run game tests
+        run: ./gradlew ${{ matrix.tests }}
+      - name: Publish to CurseForge
+        run: ./gradlew ${{ matrix.publish }}
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CURSEFORGE_RELEASE_TYPE: ${{ inputs.release-type }}
+          CURSEFORGE_DRY_RUN: ${{ inputs.dry-run }}

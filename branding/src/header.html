@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Create: Zoetrope: section header</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<style>
+  #art { width: 1600px; height: 160px; }
+  .title { position: absolute; left: 200px; top: 26px; }
+  .wordmark { font-size: 100px; --o: 6px; }
+</style>
+</head>
+<body>
+<div id="art">
+  <div class="layer">
+    <div class="title wordmark">
+      <span class="back"></span>
+      <span class="front"><i class="cream"></i></span>
+    </div>
+  </div>
+</div>
+<script>
+  const { C, canvas, px, vGradient, glow, dither, draw, compose, S, strip, frame, scaled, ready, param } = PX;
+  const W = 200, H = 20, SCALE = 8;
+  const title = param('title', 'Section');
+  const iconName = param('icon', 'star');
+  document.querySelector('.back').textContent = title;
+  document.querySelector('.front i').textContent = title;
+
+  document.fonts.ready.then(() => {
+    const art = canvas(W, H);
+    const c = art.getContext('2d');
+    vGradient(c, 0, 0, W, H, [C.w4, C.w3, C.w2]);
+    const inside = frame(c, W, H, 3, C.ink, null);
+
+    // Bevel: light from above on the top edge, shadow at the bottom.
+    for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.w6); px(c, x, H - 2, C.w1); }
+
+    // A strip of zoetrope pictures slides in from the right: a ball that bounces as you read along.
+    const titleEnd = Math.ceil((200 + document.querySelector('.title').offsetWidth) / SCALE) + 6;
+    const fade = 40;
+    const seen = (x, y) => x >= titleEnd && x < W - 2 && inside(x, y) && dither(x, y, Math.min(1, (x - titleEnd) / fade), false, true);
+    for (let x = titleEnd; x < W - 2; x++) { if (seen(x, 2)) px(c, x, 2, C.ink); if (seen(x, H - 3)) px(c, x, H - 3, C.ink); }
+    strip(c, W - 2 - 13 * 14, 3, 13 * 14, H - 6, 2, seen);
+
+    // Icon slot on the left.
+    const icons = {
+      drum: () => S.lens(),
+      star: () => S.star(),
+      gear: () => S.gear(15),
+      lens: () => S.lens(),
+      table: () => S.craftingTable(),
+      shield: () => S.shield(),
+      puzzle: () => S.puzzle(),
+      question: () => S.question(),
+      hammer: () => S.hammer(),
+      bubble: () => S.bubble(),
+      ball: () => compose(17, 16, [[S.ball(9), 3, 0], [S.shadow(), 4, 13]]),
+      arrow: () => {
+        const a = S.arrow(), t = S.tray();
+        return compose(t.w, a.h + t.h - 2, [[t, 0, a.h - 2], [a, 1, 0]]);
+      },
+    };
+    const spr = icons[iconName]();
+    const slot = { x: 3, y: 1, w: 18, h: 18 };
+    glow(c, slot.x + slot.w / 2, slot.y + slot.h / 2, 12, [C.w4, C.w5, C.w6], (x, y) => inside(x, y) && y > 1 && y < H - 2);
+    draw(c, spr, slot.x + Math.floor((slot.w - spr.w) / 2), slot.y + Math.floor((slot.h - spr.h) / 2));
+
+    frame(c, W, H, 3, C.ink, null);
+    document.getElementById('art').prepend(scaled(art, SCALE));
+    ready();
+  });
+</script>
+</body>
+</html>

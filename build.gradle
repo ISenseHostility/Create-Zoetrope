@@ -1,7 +1,10 @@
+import net.darkhax.curseforgegradle.TaskPublishCurseForge
+
 plugins {
     id 'java-library'
     // https://fabricmc.net/develop/ (Minecraft 26+ is not obfuscated, so this is the non-remapping Loom)
     id 'net.fabricmc.fabric-loom' version '1.20.2'
+    id 'net.darkhax.curseforgegradle' version '1.1.26'
 }
 
 version = mod_version
@@ -129,4 +132,27 @@ processResources {
     filesMatching('fabric.mod.json') {
         expand props
     }
+}
+
+// Uploads the jar to CurseForge. The token and the project ID come from the environment, see the README.
+tasks.register('curseforge', TaskPublishCurseForge) {
+    group = 'publishing'
+    description = 'Publishes the Fabric build for the chosen Minecraft version to CurseForge.'
+    dependsOn 'build'
+
+    apiToken = System.getenv('CURSEFORGE_TOKEN') ?: 'none'
+    // Checks everything, and prints what would be sent, without uploading
+    debugMode = System.getenv('CURSEFORGE_DRY_RUN') == 'true'
+
+    def projectId = System.getenv('CURSEFORGE_PROJECT_ID') ?: findProperty('curseforge_project_id') ?: 0
+    def file = upload(projectId, tasks.named('jar', Jar).flatMap { it.archiveFile })
+    file.displayName = "${mod_name} ${mod_version} (Fabric ${minecraft_label})"
+    file.releaseType = System.getenv('CURSEFORGE_RELEASE_TYPE') ?: 'release'
+    file.changelogType = 'markdown'
+    file.changelog = project.file('CHANGELOG.md')
+    file.addGameVersion(minecraft_version)
+    file.addModLoader('Fabric')
+    file.addJavaVersion("Java ${java_version}")
+    file.addEnvironment('Client', 'Server')
+    file.addRequirement('create-fly', 'fabric-api')
 }
