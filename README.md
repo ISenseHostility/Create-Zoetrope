@@ -111,28 +111,28 @@ The gaps are versions that Create isn't out for. There is no official Create for
 <a name="faq"></a>
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/headers/faq.png" alt="FAQ" width="100%">
 
-**All I see is a blur. Where's the animation?**
+**All I see is a blur. Where's the animation?**<br>
 Turn on the strobe: give any block along the edge of the Zoetrope a redstone signal, or snap a Projection Lens to its side.
 
-**Can I show my own drawings?**
+**Can I show my own drawings?**<br>
 Yes. Filled maps work as frames, so build or draw twelve pictures, map them, and put the maps in the slots.
 
-**The lens is on, but there's no picture.**
+**The lens is on, but there's no picture.**<br>
 Look at it with goggles on. It needs a Zoetrope behind it and a solid wall within 24 blocks in front of it. Glass and other see-through blocks let the light through.
 
-**The picture hangs over the edge of my wall.**
+**The picture hangs over the edge of my wall.**<br>
 Pick a smaller size on the value panel on top of the lens, or build a bigger wall.
 
-**Which items can't be frames?**
+**Which items can't be frames?**<br>
 Only containers with something in them, like a filled shulker box or bundle. That way nobody can nest them without end.
 
-**Can I move it with a contraption?**
+**Can I move it with a contraption?**<br>
 No. The Zoetrope stays where you build it.
 
-**How much stress does it use?**
+**How much stress does it use?**<br>
 2 SU for every RPM, so 32 SU at 16 RPM.
 
-**How does the strobe work?**
+**How does the strobe work?**<br>
 A real zoetrope needs a light that flashes in time with the drum. Copying that would depend on everyone's frame rate, so the mod turns the drum in whole steps of 30 degrees instead. The drum looks the same after every step, so it seems to stand still, while each place on the rim shows the next frame.
 
 <a name="building"></a>
