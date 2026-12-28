@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createzoetrope:zoetrope",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "source": "block_entity",
+              "include": ["minecraft:container", "createzoetrope:poses"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "createzoetrope:blocks/zoetrope"
+}

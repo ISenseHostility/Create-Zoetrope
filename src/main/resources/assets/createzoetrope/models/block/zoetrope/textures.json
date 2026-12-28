@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "minecraft:block/spruce_planks",
+    "metal": "create:block/industrial_iron_block",
+    "deck": "minecraft:block/spruce_planks",
+    "deck_under": "minecraft:block/dark_oak_planks",
+    "brass": "create:block/brass_block",
+    "pillar": "minecraft:block/stripped_dark_oak_log",
+    "lamp": "minecraft:block/redstone_lamp",
+    "axis": "create:block/axis"
+  }
+}

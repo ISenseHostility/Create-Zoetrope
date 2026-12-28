@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createzoetrope:block/projection_lens"
+    },
+    "facing=east": {
+      "model": "createzoetrope:block/projection_lens",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "createzoetrope:block/projection_lens",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createzoetrope:block/projection_lens",
+      "y": 270
+    }
+  }
+}

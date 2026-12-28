@@ -1,0 +1,415 @@
+package createzoetrope;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.simibubi.create.AllItems;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(CreateZoetrope.ID)
+@PrefixGameTestTemplate(false)
+public class ZoetropeTests {
+    private static final BlockPos CENTER = new BlockPos(4, 3, 4);
+
+    // Building and breaking
+
+    @GameTest(template = "empty")
+    public static void fillsItsFootprint(GameTestHelper helper) {
+        place(helper);
+        helper.startSequence().thenExecuteAfter(2, () -> assertFootprint(helper, true)).thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void breakingAnEdgeDropsItOnceWithEverythingInside(GameTestHelper helper) {
+        place(helper);
+        helper.startSequence()
+            .thenExecuteAfter(2, () -> {
+                fill(helper);
+                helper.getLevel().destroyBlock(helper.absolutePos(CENTER.offset(1, 0, -1)), true);
+            })
+            .thenExecuteAfter(2, () -> {
+                assertFootprint(helper, false);
+                assertFilled(helper, onlyDrop(helper));
+            })
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void explosionDropsItOnce(GameTestHelper helper) {
+        place(helper);
+        helper.startSequence()
+            .thenExecuteAfter(2, () -> {
+                fill(helper);
+                Vec3 at = helper.absoluteVec(Vec3.atCenterOf(CENTER.above()));
+                helper.getLevel().explode(null, at.x, at.y, at.z, 4, Level.ExplosionInteraction.BLOCK);
+                // read before the blast can fling the drop out of the test area
+                assertFilled(helper, onlyDrop(helper));
+            })
+            .thenExecuteAfter(2, () -> assertFootprint(helper, false))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void anEmptyOneStacksWithNewOnes(GameTestHelper helper) {
+        place(helper);
+        helper.startSequence()
+            .thenExecuteAfter(2, () -> helper.getLevel().destroyBlock(helper.absolutePos(CENTER), true))
+            .thenExecuteAfter(2, () -> helper.assertTrue(ItemStack.isSameItemSameComponents(onlyDrop(helper),
+                new ItemStack(CreateZoetrope.ZOETROPE_ITEM.get())), "an unused zoetrope should drop as a plain item"))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void placingAFilledItemRestoresIt(GameTestHelper helper) {
+        ZoetropeBlockEntity first = place(helper);
+        fill(helper);
+        ItemStack item = first.asItem();
+        helper.setBlock(CENTER, Blocks.AIR);
+        ZoetropeBlockEntity second = place(helper);
+        second.applyComponentsFromItemStack(item);
+        assertFilled(helper, second);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void survivesSavingAndLoading(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        fill(helper);
+        CompoundTag tag = zoetrope.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity loaded = BlockEntity.loadStatic(zoetrope.getBlockPos(), zoetrope.getBlockState(), tag,
+            helper.getLevel().registryAccess());
+        assertFilled(helper, (ZoetropeBlockEntity) loaded);
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void needsAClearSpace(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack stack = new ItemStack(CreateZoetrope.ZOETROPE_ITEM.get());
+        BlockPlaceContext context = new BlockPlaceContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, stack,
+            new BlockHitResult(helper.absoluteVec(Vec3.atCenterOf(CENTER)), Direction.UP, helper.absolutePos(CENTER), false));
+        BlockPos corner = CENTER.offset(-1, 0, 1);
+        helper.setBlock(corner, Blocks.STONE);
+        helper.assertTrue(CreateZoetrope.ZOETROPE.get().getStateForPlacement(context) == null, "placed over a stone block");
+        helper.setBlock(corner, Blocks.SHORT_GRASS);
+        helper.assertTrue(CreateZoetrope.ZOETROPE.get().getStateForPlacement(context) != null, "blocked by grass");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void waterDoesNotWashItAway(GameTestHelper helper) {
+        place(helper);
+        helper.startSequence()
+            .thenExecuteAfter(2, () -> helper.setBlock(CENTER.offset(1, 1, 0), Blocks.WATER))
+            .thenExecuteAfter(40, () -> assertFootprint(helper, true))
+            .thenSucceed();
+    }
+
+    // Frames
+
+    /** Aims at every slot from above, as a player would, and checks the click the server would receive. */
+    @GameTest(template = "empty")
+    public static void everySlotCanBeClicked(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            Vec3 middle = Vec3.atBottomCenterOf(zoetrope.getBlockPos());
+            for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+                double angle = Math.toRadians(FrameLayout.slotAngle(slot));
+                Vec3 frame = middle.add(Math.sin(angle) * 1.06, 0.6, Math.cos(angle) * 1.06);
+                Vec3 eye = middle.add(Math.sin(angle) * 3, 1.8, Math.cos(angle) * 3);
+                BlockHitResult hit = helper.getLevel().clip(new ClipContext(eye, eye.add(frame.subtract(eye).scale(2)),
+                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                Vec3 offset = hit.getLocation().subtract(Vec3.atCenterOf(hit.getBlockPos()));
+                helper.assertTrue(Math.abs(offset.x) <= 1 && Math.abs(offset.y) <= 1 && Math.abs(offset.z) <= 1,
+                    "the server would reject the click on slot " + slot);
+
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SLIME_BALL, 2));
+                click(helper, player, hit);
+                helper.assertTrue(zoetrope.getFrame(slot).is(Items.SLIME_BALL), "clicking slot " + slot + " missed it");
+                helper.assertTrue(player.getMainHandItem().getCount() == 1, "should use exactly one item");
+            }
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void swapsAndTakesFramesWithoutLosingItems(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockHitResult south = hitSlotZero(zoetrope);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE));
+        click(helper, player, south);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        click(helper, player, south);
+        helper.assertTrue(zoetrope.getFrame(0).is(Items.STICK), "should have swapped in the stick");
+        helper.assertTrue(player.getInventory().countItem(Items.APPLE) == 1, "should have handed the apple back");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        click(helper, player, south);
+        helper.assertTrue(zoetrope.getFrame(0).isEmpty(), "should have emptied the slot");
+        helper.assertTrue(player.getMainHandItem().is(Items.STICK), "should have handed the stick over");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void refusesFilledContainers(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        for (Item item : List.of(Items.SHULKER_BOX, CreateZoetrope.ZOETROPE_ITEM.get())) {
+            ItemStack full = new ItemStack(item);
+            full.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIRT))));
+            player.setItemInHand(InteractionHand.MAIN_HAND, full);
+            click(helper, player, hitSlotZero(zoetrope));
+            helper.assertTrue(zoetrope.getFrame(0).isEmpty(), "accepted a filled " + item);
+            helper.assertTrue(player.getMainHandItem() == full && full.getCount() == 1, "lost a filled " + item);
+        }
+        helper.succeed();
+    }
+
+    // Rotation and strobe
+
+    @GameTest(template = "empty")
+    public static void turnsWithAShaftBelowAndLocksItsFrames(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        helper.setBlock(CENTER.below(), AllBlocks.CREATIVE_MOTOR.getDefaultState()
+            .setValue(CreativeMotorBlock.FACING, Direction.UP));
+        helper.startSequence().thenExecuteAfter(5, () -> {
+            helper.assertTrue(Math.abs(zoetrope.getSpeed()) == 16, "expected 16 RPM, got " + zoetrope.getSpeed());
+            helper.assertTrue(zoetrope.calculateStressApplied() == 2, "expected a stress impact of 2");
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE));
+            click(helper, player, hitSlotZero(zoetrope));
+            helper.assertTrue(zoetrope.getFrame(0).isEmpty(), "changed a frame while spinning");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void redstoneAtTheRimWorksTheStrobe(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        BlockPos besideCorner = CENTER.offset(2, 0, 1);
+        helper.startSequence()
+            .thenExecuteAfter(2, () -> fill(helper))
+            .thenExecute(() -> helper.setBlock(besideCorner, Blocks.REDSTONE_BLOCK))
+            .thenExecuteAfter(1, () -> helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, true))
+            .thenExecute(() -> helper.setBlock(besideCorner, Blocks.AIR))
+            .thenExecuteAfter(1, () -> helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, false))
+            .thenExecute(() -> assertFilled(helper, zoetrope))
+            .thenSucceed();
+    }
+
+    /** The point of the whole mod: fixed places on the rim, showing the frames in order. */
+    @GameTest(template = "empty")
+    public static void strobeShowsFramesInOrder(GameTestHelper helper) {
+        double rpm = 64;
+        double ticksPerFrame = 20 / FrameLayout.framesPerSecond(rpm);
+        int previous = -1;
+        for (int frame = 0; frame < 30; frame++) {
+            int shown = -1;
+            for (double part : new double[] {0.1, 0.5, 0.9}) {
+                double angle = FrameLayout.drumAngle((frame + part) * ticksPerFrame, rpm, true);
+                helper.assertTrue(angle % FrameLayout.STEP == 0, "the drum stopped between two slots");
+                int front = -1;
+                for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++)
+                    if ((Math.round(angle + FrameLayout.slotAngle(slot)) % 360 + 360) % 360 == 0)
+                        front = slot;
+                helper.assertTrue(shown == -1 || shown == front, "the picture changed part way through a frame");
+                shown = front;
+            }
+            helper.assertTrue(previous == -1 || shown == (previous + 1) % ZoetropeBlockEntity.SLOTS,
+                "expected the frame after " + previous + ", got " + shown);
+            previous = shown;
+        }
+        helper.succeed();
+    }
+
+    // Projection
+
+    @GameTest(template = "empty")
+    public static void aLensFitsTheSideThatWasClickedAndTurnsOnTheStrobe(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        GameTestSequence sequence = helper.startSequence().thenIdle(2);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos lens = CENTER.relative(side, 2);
+            sequence.thenExecute(() -> {
+                // on a corner block of the drum, to one side of where the lens has to end up
+                BlockPos clicked = helper.absolutePos(CENTER.relative(side).relative(side.getClockWise()));
+                Vec3 at = Vec3.atCenterOf(zoetrope.getBlockPos()).add(Vec3.atLowerCornerOf(side.getNormal()).scale(1.2))
+                    .add(Vec3.atLowerCornerOf(side.getClockWise().getNormal()).scale(0.6));
+                BlockHitResult hit = new BlockHitResult(at, Direction.UP, clicked, false);
+                ItemStack stack = new ItemStack(CreateZoetrope.PROJECTION_LENS_ITEM.get());
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                click(helper, player, hit);
+                stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+                helper.assertBlockProperty(lens, ProjectionLensBlock.FACING, side);
+                helper.assertTrue(!zoetrope.hasFrames(), "the lens was put in as a frame");
+                ProjectionLensBlockEntity entity = helper.getBlockEntity(lens);
+                helper.assertTrue(entity.getZoetrope() == zoetrope, "the lens did not find its zoetrope");
+            }).thenExecuteAfter(1, () -> {
+                helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, true);
+                helper.setBlock(lens, Blocks.AIR);
+            }).thenExecuteAfter(1, () -> helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, false));
+        }
+        sequence.thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void turningALensAwayTurnsOffTheStrobe(GameTestHelper helper) {
+        place(helper);
+        BlockPos lens = CENTER.north(2);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, AllItems.WRENCH.asStack());
+        helper.startSequence().thenIdle(2)
+            .thenExecute(() -> helper.setBlock(lens, CreateZoetrope.PROJECTION_LENS.get()))
+            .thenExecuteAfter(1, () -> {
+                helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, true);
+                BlockPos pos = helper.absolutePos(lens);
+                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+                helper.assertBlockProperty(lens, ProjectionLensBlock.FACING, Direction.EAST);
+            })
+            .thenExecuteAfter(1, () -> helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, false))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void aLensLooksThroughGlassToTheFirstWall(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(0, 3, 4);
+        helper.setBlock(pos, CreateZoetrope.PROJECTION_LENS.get().defaultBlockState()
+            .setValue(ProjectionLensBlock.FACING, Direction.EAST));
+        helper.setBlock(pos.east(3), Blocks.GLASS);
+        helper.setBlock(pos.east(6), Blocks.STONE);
+        helper.setBlock(pos.east(8), Blocks.STONE);
+        ProjectionLensBlockEntity lens = helper.getBlockEntity(pos);
+        helper.assertTrue(lens.findWall() == 6, "expected the wall 6 blocks away, got " + lens.findWall());
+        helper.succeed();
+    }
+
+    /** The picture has to be the frame a player sees on that side of the drum. */
+    @GameTest(template = "empty")
+    public static void aLensShowsTheFrameOnItsSide(GameTestHelper helper) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            Vec3 rim = Vec3.atCenterOf(BlockPos.ZERO).add(Vec3.atLowerCornerOf(side.getNormal()));
+            int still = FrameLayout.slotAt(BlockPos.ZERO, rim);
+            helper.assertTrue(FrameLayout.slotFacing(side, 0) == still, "wrong frame on the " + side + " side");
+            helper.assertTrue(FrameLayout.slotFacing(side, FrameLayout.STEP) == (still + 1) % ZoetropeBlockEntity.SLOTS,
+                "should move on to the next frame on the " + side + " side");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void aLensRemembersItsSize(GameTestHelper helper) {
+        helper.setBlock(CENTER, CreateZoetrope.PROJECTION_LENS.get());
+        ProjectionLensBlockEntity lens = helper.getBlockEntity(CENTER);
+        helper.assertTrue(lens.getSize() == 3, "expected a new lens to be set to 3, got " + lens.getSize());
+        lens.setSize(7);
+        CompoundTag tag = lens.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity loaded = BlockEntity.loadStatic(lens.getBlockPos(), lens.getBlockState(), tag, helper.getLevel().registryAccess());
+        helper.assertTrue(((ProjectionLensBlockEntity) loaded).getSize() == 7, "forgot its size");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void bothBlocksCanBeCrafted(GameTestHelper helper) {
+        for (String recipe : List.of("zoetrope", "projection_lens"))
+            helper.assertTrue(helper.getLevel().getRecipeManager().byKey(CreateZoetrope.id(recipe)).isPresent(),
+                "the recipe for the " + recipe + " did not load");
+        helper.succeed();
+    }
+
+    // Helpers
+
+    private static ZoetropeBlockEntity place(GameTestHelper helper) {
+        helper.setBlock(CENTER, CreateZoetrope.ZOETROPE.get());
+        return helper.getBlockEntity(CENTER);
+    }
+
+    private static ItemStack sampleFrame(int slot) {
+        return new ItemStack(slot % 2 == 0 ? Items.SLIME_BALL : Items.CREEPER_HEAD);
+    }
+
+    private static FramePose samplePose(int slot) {
+        return new FramePose(slot, slot * 10, -slot * 15);
+    }
+
+    private static void fill(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = helper.getBlockEntity(CENTER);
+        for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+            zoetrope.setFrame(slot, sampleFrame(slot));
+            zoetrope.setPose(slot, samplePose(slot));
+        }
+    }
+
+    private static void assertFilled(GameTestHelper helper, ZoetropeBlockEntity zoetrope) {
+        for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+            helper.assertTrue(ItemStack.matches(zoetrope.getFrame(slot), sampleFrame(slot)), "wrong item in slot " + slot);
+            helper.assertTrue(zoetrope.getPose(slot).equals(samplePose(slot)), "wrong pose in slot " + slot);
+        }
+    }
+
+    private static void assertFilled(GameTestHelper helper, ItemStack item) {
+        ZoetropeBlockEntity zoetrope = new ZoetropeBlockEntity(BlockPos.ZERO, CreateZoetrope.ZOETROPE.get().defaultBlockState());
+        zoetrope.applyComponentsFromItemStack(item);
+        assertFilled(helper, zoetrope);
+    }
+
+    private static ItemStack onlyDrop(GameTestHelper helper) {
+        List<ItemEntity> drops = new ArrayList<>(helper.getEntities(net.minecraft.world.entity.EntityType.ITEM, CENTER, 4));
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().getItem().getCount() == 1,
+            "expected a single item, got " + drops.stream().map(ItemEntity::getItem).toList());
+        return drops.getFirst().getItem();
+    }
+
+    private static void assertFootprint(GameTestHelper helper, boolean present) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                BlockState expected = !present ? Blocks.AIR.defaultBlockState()
+                    : x == 0 && z == 0 ? CreateZoetrope.ZOETROPE.get().defaultBlockState()
+                    : ZoetropeEdgeBlock.stateFor(x, z);
+                BlockState actual = helper.getBlockState(CENTER.offset(x, 0, z));
+                helper.assertTrue(actual == expected, "expected " + expected + " at " + x + ", " + z + ", got " + actual);
+            }
+        }
+    }
+
+    private static BlockHitResult hitSlotZero(ZoetropeBlockEntity zoetrope) {
+        BlockPos pos = zoetrope.getBlockPos();
+        return new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0.375, 0.45), Direction.UP, pos, false);
+    }
+
+    private static void click(GameTestHelper helper, Player player, BlockHitResult hit) {
+        helper.getLevel().getBlockState(hit.getBlockPos()).useItemOn(player.getMainHandItem(), helper.getLevel(), player,
+            InteractionHand.MAIN_HAND, hit);
+    }
+}

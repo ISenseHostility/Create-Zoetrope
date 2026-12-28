@@ -1,0 +1,21 @@
+newmtl metal
+map_Kd #metal
+
+newmtl deck
+map_Kd #deck
+
+newmtl deck_under
+map_Kd #deck_under
+
+newmtl brass
+map_Kd #brass
+
+newmtl pillar
+map_Kd #pillar
+
+newmtl lamp
+map_Kd #lamp
+
+newmtl axis
+map_Kd #axis
+
