@@ -8,7 +8,7 @@ look identical after each step or it would appear to jitter.
 import math
 from pathlib import Path
 
-OUT = Path("src/main/resources/assets/createzoetrope/models/block/zoetrope")
+OUT = Path("common/src/main/resources/assets/createzoetrope/models/block/zoetrope")
 SIDES = 12
 STEP = 360 / SIDES
 

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createzoetrope:zoetrope",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                { "source": "Items", "target": "BlockEntityTag.Items", "op": "replace" },
+                { "source": "Poses", "target": "BlockEntityTag.Poses", "op": "replace" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "createzoetrope:blocks/zoetrope"
+}

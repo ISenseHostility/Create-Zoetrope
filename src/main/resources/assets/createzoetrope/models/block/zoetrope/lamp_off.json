@@ -1,5 +1,0 @@
-{
-  "parent": "createzoetrope:block/zoetrope/textures",
-  "loader": "neoforge:obj",
-  "model": "createzoetrope:models/block/zoetrope/lamp.obj"
-}

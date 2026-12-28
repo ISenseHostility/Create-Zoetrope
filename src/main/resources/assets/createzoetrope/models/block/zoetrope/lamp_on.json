@@ -1,8 +1,0 @@
-{
-  "parent": "createzoetrope:block/zoetrope/textures",
-  "loader": "neoforge:obj",
-  "model": "createzoetrope:models/block/zoetrope/lamp.obj",
-  "textures": {
-    "lamp": "minecraft:block/redstone_lamp_on"
-  }
-}

@@ -8,8 +8,8 @@ import math
 import struct
 from pathlib import Path
 
-OUT = Path("src/main/resources/assets/createzoetrope/ponder")
-DATA_VERSION = 3955  # Minecraft 1.21.1
+OUT = Path("common/src/main/resources/assets/createzoetrope/ponder")
+DATA_VERSION = 3465  # Minecraft 1.20.1
 
 
 def encode(value):
@@ -56,7 +56,7 @@ class Schematic:
                     self.put(x + dx - 1, y, z + dz - 1, "createzoetrope:zoetrope_edge", x=dx, z=dz)
         nbt = {"id": "createzoetrope:zoetrope"}
         if frames:
-            nbt["Items"] = [{"Slot": i, "id": item, "count": 1} for i, (item, _) in enumerate(frames)]
+            nbt["Items"] = [{"Slot": i, "id": item, "Count": 1} for i, (item, _) in enumerate(frames)]
             nbt["Poses"] = [pose for _, pose in frames]
         self.put(x, y, z, "createzoetrope:zoetrope", nbt, powered="false")
 

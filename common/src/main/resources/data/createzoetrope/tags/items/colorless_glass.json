@@ -1,0 +1,7 @@
+{
+  "values": [
+    "minecraft:glass",
+    { "id": "#forge:glass/colorless", "required": false },
+    { "id": "#c:colorless_glass", "required": false }
+  ]
+}

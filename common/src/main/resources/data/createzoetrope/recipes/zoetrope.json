@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" L ", "SSS", "ACA"],
+  "key": {
+    "L": { "item": "minecraft:redstone_lamp" },
+    "S": { "tag": "minecraft:wooden_slabs" },
+    "A": { "item": "create:andesite_alloy" },
+    "C": { "item": "create:shaft" }
+  },
+  "result": { "item": "createzoetrope:zoetrope", "count": 1 }
+}

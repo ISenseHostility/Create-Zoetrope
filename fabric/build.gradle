@@ -1,0 +1,58 @@
+apply plugin: 'fabric-loom'
+
+loom {
+    runs {
+        client {
+            runDir 'run/client'
+        }
+        server {
+            runDir 'run/server'
+        }
+        gameTestServer {
+            inherit server
+            name 'Game test server'
+            source sourceSets.gametest
+            runDir 'run/gametest'
+            property 'fabric-api.gametest'
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+repositories {
+    maven { url = 'https://maven.parchmentmc.org' }
+    maven { url = 'https://mvn.devos.one/snapshots' }                    // Create Fabric, Registrate, Milk Lib
+    maven { url = 'https://mvn.devos.one/releases' }                     // Porting Lib
+    maven { url = 'https://maven.jamieswhiteshirt.com/libs-release' }    // Reach Entity Attributes
+    maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven' } // Forge Config API Port
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${minecraft_version}:${parchment_version}@zip")
+    }
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    // Brings in Ponder, Flywheel, Registrate and the rest of what is inside the Create jar
+    modImplementation("com.simibubi.create:create-fabric:${create_fabric_version}") {
+        // An older copy of what is already in Flywheel itself
+        exclude module: "flywheel-fabric-api-${minecraft_version}"
+    }
+}
+
+// Same models, but Porting Lib is what loads OBJ files here
+tasks.named('processResources') {
+    filesMatching("assets/${mod_id}/models/**/*.json") {
+        filter { it.replace('"forge:obj"', '"porting_lib:obj"') }
+    }
+}

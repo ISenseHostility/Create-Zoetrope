@@ -1,100 +1,68 @@
 plugins {
-    id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.152'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.152' apply false
+    id 'fabric-loom' version '1.11.8' apply false
 }
 
-version = mod_version
-group = mod_group
+// Everything the two loaders have in common
+subprojects {
+    apply plugin: 'java-library'
 
-base {
-    archivesName = "create-zoetrope-neoforge-${minecraft_version}"
-}
+    version = mod_version
+    group = mod_group
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-// In-game tests. Kept apart from the main sources so they never end up in the released jar.
-sourceSets {
-    gametest {
-        compileClasspath += main.output + main.compileClasspath
-        runtimeClasspath += main.output + main.runtimeClasspath
-    }
-}
-
-neoForge {
-    version = neo_version
-
-    parchment {
-        minecraftVersion = minecraft_version
-        mappingsVersion = parchment_version
+    base {
+        archivesName = "create-zoetrope-${project.name}-${minecraft_version}"
     }
 
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
-            sourceSet sourceSets.gametest
+    java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+    def common = rootProject.file('common/src')
+
+    sourceSets {
+        main {
+            java.srcDir "$common/main/java"
+            resources.srcDir "$common/main/resources"
+        }
+        // In-game tests. Kept apart from the main sources so they never end up in the released jars.
+        gametest {
+            java.srcDir "$common/gametest/java"
+            resources.srcDir "$common/gametest/resources"
+            compileClasspath += main.output + main.compileClasspath
+            runtimeClasspath += main.output + main.runtimeClasspath
         }
     }
 
-    runs {
-        client {
-            client()
-            gameDirectory = project.file('run/client')
+    // Create, Ponder and Flywheel
+    repositories {
+        maven { url = 'https://maven.createmod.net' }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.named('jar') {
+        from(rootProject.file('LICENSE')) {
+            rename { "${it}_createzoetrope" }
         }
-        server {
-            server()
-            gameDirectory = project.file('run/server')
-            programArgument '--nogui'
-        }
-        gameTestServer {
-            type = 'gameTestServer'
-            gameDirectory = project.file('run/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+    }
+
+    // Fills in the ${...} placeholders from gradle.properties
+    tasks.named('processResources') {
+        def props = [
+            minecraft_version: minecraft_version,
+            mod_id           : mod_id,
+            mod_name         : mod_name,
+            mod_description  : mod_description,
+            mod_version      : mod_version,
+            mod_license      : mod_license,
+            mod_author       : mod_author,
+            mod_homepage     : mod_homepage,
+            mod_issues       : mod_issues
+        ]
+        inputs.properties props
+        filesMatching(['META-INF/mods.toml', 'fabric.mod.json']) {
+            expand props
         }
     }
 }
-
-repositories {
-    maven { url = 'https://maven.createmod.net' }          // Create, Ponder, Flywheel
-    maven { url = 'https://maven.ithundxr.dev/snapshots' } // Registrate
-    maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven' } // Config API port, needed by Ponder
-}
-
-dependencies {
-    implementation("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
-    implementation("net.createmod.ponder:ponder-neoforge:${ponder_version}")
-    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
-    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
-    implementation("com.tterrag.registrate:Registrate:${registrate_version}")
-}
-
-jar {
-    from('LICENSE') {
-        rename { "${it}_createzoetrope" }
-    }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-}
-
-// Fills in the ${...} placeholders in neoforge.mods.toml from gradle.properties
-def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
-    def props = [
-        minecraft_version   : minecraft_version,
-        neo_version         : neo_version,
-        create_version_range: create_version_range,
-        mod_id              : mod_id,
-        mod_name            : mod_name,
-        mod_version         : mod_version,
-        mod_license         : mod_license,
-        mod_author          : mod_author,
-        mod_homepage        : mod_homepage,
-        mod_issues          : mod_issues
-    ]
-    inputs.properties props
-    expand props
-    from 'src/main/templates'
-    into 'build/generated/sources/modMetadata'
-}
-sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
