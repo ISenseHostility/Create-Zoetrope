@@ -1,6 +1,9 @@
+import net.darkhax.curseforgegradle.TaskPublishCurseForge
+
 plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.152'
+    id 'net.darkhax.curseforgegradle' version '1.1.26'
 }
 
 version = mod_version
@@ -98,3 +101,26 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
+
+// Uploads the jar to CurseForge. The token and the project ID come from the environment, see the README.
+tasks.register('curseforge', TaskPublishCurseForge) {
+    group = 'publishing'
+    description = 'Publishes the NeoForge build to CurseForge.'
+    dependsOn 'build'
+
+    apiToken = System.getenv('CURSEFORGE_TOKEN') ?: 'none'
+    // Checks everything, and prints what would be sent, without uploading
+    debugMode = System.getenv('CURSEFORGE_DRY_RUN') == 'true'
+
+    def projectId = System.getenv('CURSEFORGE_PROJECT_ID') ?: findProperty('curseforge_project_id') ?: 0
+    def file = upload(projectId, tasks.named('jar', Jar).flatMap { it.archiveFile })
+    file.displayName = "${mod_name} ${mod_version} (NeoForge ${minecraft_version})"
+    file.releaseType = System.getenv('CURSEFORGE_RELEASE_TYPE') ?: 'release'
+    file.changelogType = 'markdown'
+    file.changelog = project.file('CHANGELOG.md')
+    file.addGameVersion(minecraft_version)
+    file.addModLoader('NeoForge')
+    file.addJavaVersion('Java 21')
+    file.addEnvironment('Client', 'Server')
+    file.addRequirement('create')
+}
