@@ -65,4 +65,16 @@ subprojects {
             expand props
         }
     }
+
+    // A game that crashes before the first test can still exit without an error
+    tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+        def log = project.file('run/gametest/logs/latest.log')
+        doFirst {
+            log.delete()
+        }
+        doLast {
+            if (!log.exists() || !(log.text =~ /All [1-9]\d* required tests passed/))
+                throw new GradleException("The GameTests did not run to the end, see $log")
+        }
+    }
 }
