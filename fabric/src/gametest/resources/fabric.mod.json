@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "createzoetrope_gametest",
+  "version": "1",
+  "name": "Create: Zoetrope game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["createzoetrope.ZoetropeTests"],
+    "server": ["createzoetrope.fabric.FabricTests"]
+  }
+}
