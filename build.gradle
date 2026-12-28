@@ -1,6 +1,9 @@
+import net.darkhax.curseforgegradle.TaskPublishCurseForge
+
 plugins {
     id 'net.neoforged.moddev.legacyforge' version '2.0.152' apply false
     id 'fabric-loom' version '1.11.8' apply false
+    id 'net.darkhax.curseforgegradle' version '1.1.26' apply false
 }
 
 // Everything the two loaders have in common
@@ -75,6 +78,38 @@ subprojects {
         doLast {
             if (!log.exists() || !(log.text =~ /All [1-9]\d* required tests passed/))
                 throw new GradleException("The GameTests did not run to the end, see $log")
+        }
+    }
+
+    // Uploads the jar to CurseForge. The token and the project ID come from the environment, see the README.
+    afterEvaluate {
+        def forge = project.name == 'forge'
+
+        tasks.register('curseforge', TaskPublishCurseForge) {
+            group = 'publishing'
+            description = "Publishes the ${forge ? 'Forge' : 'Fabric'} build to CurseForge."
+            dependsOn 'build'
+
+            apiToken = System.getenv('CURSEFORGE_TOKEN') ?: 'none'
+            // Checks everything, and prints what would be sent, without uploading
+            debugMode = System.getenv('CURSEFORGE_DRY_RUN') == 'true'
+
+            def projectId = System.getenv('CURSEFORGE_PROJECT_ID') ?: findProperty('curseforge_project_id') ?: 0
+            def file = upload(projectId, tasks.named(forge ? 'reobfJar' : 'remapJar').flatMap { it.archiveFile })
+            file.displayName = "${mod_name} ${mod_version} (${forge ? 'Forge' : 'Fabric'} ${minecraft_version})"
+            file.releaseType = System.getenv('CURSEFORGE_RELEASE_TYPE') ?: 'release'
+            file.changelogType = 'markdown'
+            file.changelog = rootProject.file('CHANGELOG.md')
+            file.addGameVersion(minecraft_version)
+            file.addJavaVersion('Java 17')
+            file.addEnvironment('Client', 'Server')
+            if (forge) {
+                file.addModLoader('Forge', 'NeoForge')
+                file.addRequirement('create')
+            } else {
+                file.addModLoader('Fabric')
+                file.addRequirement('create-fabric', 'fabric-api')
+            }
         }
     }
 }

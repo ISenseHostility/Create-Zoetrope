@@ -1,0 +1,47 @@
+name: build
+# Builds the mod and runs its in-game tests.
+on:
+  push:
+    branches: ['1.20.1']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Forge 1.20.1, build: ':forge:build', tests: ':forge:runGameTestServer', jars: 'forge/build/libs/*.jar' }
+          - { name: NeoForge 1.20.1, build: ':forge:build', tests: ':forge:runGameTestServer -Pneoforge', jars: 'forge/build/libs/*.jar' }
+          - { name: Fabric 1.20.1, build: ':fabric:build', tests: ':fabric:runGameTestServer', jars: 'fabric/build/libs/*.jar' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v3
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: |
+            17
+            21
+          distribution: temurin
+          cache: 'gradle'
+      - name: Make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: Build
+        run: ./gradlew ${{ matrix.build }}
+      - name: Run game tests
+        run: ./gradlew ${{ matrix.tests }}
+      - name: Upload the jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.jars }}
+          if-no-files-found: error
