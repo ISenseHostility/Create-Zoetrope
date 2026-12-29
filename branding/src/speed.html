@@ -20,37 +20,39 @@
 <body>
 <div id="art"><div class="layer"><div class="foot">Frames per second = <b>RPM / 5</b>. Turn the shaft the other way to play it backwards.</div></div></div>
 <script>
-  const { C, canvas, px, rect, vGradient, bevel, draw, frame, scaled, mix, shade, ready } = PX;
+  const { C, px, rect, vGradient, bevel, draw, frame, mix, shade, loop, show } = PX;
   const W = 200, H = 42, SCALE = 8;
 
-  const art = canvas(W, H);
-  const c = art.getContext('2d');
-  vGradient(c, 0, 0, W, H, [C.w3, C.w2, C.w1]);
-  frame(c, W, H, 3, C.ink, null);
-  for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.w6); px(c, x, H - 2, C.w0); }
-
-  const RPM = [16, 32, 48, 60, 64, 96, 120, 128, 256];
-  const layer = document.querySelector('.layer');
+  const RPM = [16, 32, 48, 60, 64, 96, 120, 128, 256], BEATS = [1, 2, 3, 4, 5, 6, 7, 8, 12];
+  const FEEL = [['Flip book', 0, 2, 'cream'], ['Cartoon', 3, 4, 'cream'], ['Cinema', 5, 7, 'brass'], ['Butter', 8, 8, 'brass']];
   const cell = 19, step = 21, left = 6, tileY = 13;
   const cols = ['#8f4763', '#9c4d62', '#a9535e', '#b35b57', '#be684f', '#c67844', '#d98f3e', '#e3a23e', '#f0b94c'];
-  RPM.forEach((rpm, i) => {
-    const x = left + i * step;
-    draw(c, bevel(cell - 2, 13, () => true, { fill: cols[i], light: shade(cols[i], 1.3), dark: shade(cols[i], 0.72), outline: C.ink }), x, tileY);
-    const add = (cls, text) => layer.insertAdjacentHTML('beforeend', `<div class="cell ${cls}" style="left:${x * SCALE}px">${text}</div>`);
-    add('fps', +(rpm / 5).toFixed(1)); add('unit', 'fps'); add('rpm', rpm + ' RPM');
-  });
-  // What it feels like.
-  [['Flip book', 0, 2, 'cream'], ['Cartoon', 3, 4, 'cream'], ['Cinema', 5, 7, 'brass'], ['Butter', 8, 8, 'brass']].forEach(([name, a, b, col]) => {
-    const x0 = left + a * step, x1 = left + b * step + cell - 1;
-    const line = col === 'brass' ? C.brass : C.creamDark;
-    for (let x = x0; x <= x1; x++) px(c, x, tileY - 3, line);
-    px(c, x0, tileY - 2, line); px(c, x1, tileY - 2, line);
-    layer.insertAdjacentHTML('beforeend', `<div class="band" style="left:${x0 * SCALE}px;width:${(x1 - x0 + 1) * SCALE}px"><div class="wordmark"><span class="back">${name}</span><span class="front"><i class="${col}">${name}</i></span></div></div>`);
-  });
+  const layer = document.querySelector('.layer');
+  RPM.forEach((rpm, i) => [['fps', +(rpm / 5).toFixed(1)], ['unit', 'fps'], ['rpm', rpm + ' RPM']].forEach(([cls, text]) => (
+    layer.insertAdjacentHTML('beforeend', `<div class="cell ${cls}" style="left:${(left + i * step) * SCALE}px">${text}</div>`))));
+  FEEL.forEach(([name, a, b, col]) => layer.insertAdjacentHTML('beforeend',
+    `<div class="band" style="left:${(left + a * step) * SCALE}px;width:${((b - a) * step + cell) * SCALE}px"><div class="wordmark"><span class="back">${name}</span><span class="front"><i class="${col}">${name}</i></span></div></div>`));
 
-  frame(c, W, H, 3, C.ink, null);
-  document.getElementById('art').prepend(scaled(art, SCALE));
-  ready();
+  show(W, H, SCALE, (c) => {
+    vGradient(c, 0, 0, W, H, [C.w3, C.w2, C.w1]);
+    frame(c, W, H, 3, C.ink, null);
+    for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.w6); px(c, x, H - 2, C.w0); }
+
+    RPM.forEach((_, i) => {
+      // Every key lights up in its own rhythm: the faster the shaft, the faster it goes.
+      const lit = Math.round(3 * (0.5 - 0.5 * Math.cos(2 * Math.PI * loop(BEATS[i])))) / 3, col = mix(cols[i], C.lampCore, 0.35 * lit);
+      draw(c, bevel(cell - 2, 13, () => true, { fill: col, light: shade(col, 1.3), dark: shade(cols[i], 0.72), outline: C.ink }), left + i * step, tileY);
+    });
+    // What it feels like.
+    FEEL.forEach(([, a, b, col]) => {
+      const x0 = left + a * step, x1 = left + b * step + cell - 1;
+      const line = col === 'brass' ? C.brass : C.creamDark;
+      for (let x = x0; x <= x1; x++) px(c, x, tileY - 3, line);
+      px(c, x0, tileY - 2, line); px(c, x1, tileY - 2, line);
+    });
+
+    frame(c, W, H, 3, C.ink, null);
+  }, 48);
 </script>
 </body>
 </html>
