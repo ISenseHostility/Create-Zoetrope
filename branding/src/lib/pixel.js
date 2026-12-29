@@ -791,8 +791,14 @@
   }
 
   /** The mod icon's picture on its 32×32 grid: a slime ball leaping out of a glowing zoetrope drum. */
-  S.drum = () => {
+  S.drum = (turn = 0) => {
     const cx = 16, ty = 16, rx = 11.6, ry = 3.6, by = 25;
+    // The slots pass by in front, thirty degrees apart: one pixel wide at the sides, two in the middle.
+    const slots = (r, angle) => {
+      const at = Array.from({ length: 12 }, (_, i) => (i * 30 + angle) * Math.PI / 180).filter((a) => Math.cos(a) > 0.2).map((a) => r * Math.sin(a));
+      return (x) => at.some((s) => (Math.abs(s) < 3 ? Math.abs(x + 0.5 - cx - s) < 1 : Math.floor(s) === x - cx));
+    };
+    const near = slots(10.9, turn), far = slots(7.3, -turn);
     const parts = [];
     const tube = (r, a, b, k) => (X, Y) => {
       const u = (X - cx) / r;
@@ -807,9 +813,7 @@
     parts.push({ mat: 'wood', z: 2, group: 'drum', at: tube(rx, ty, by, ry), paint: (x, y, k) => {
       const u = (x + 0.5 - cx) / rx;
       const sag = ry * Math.sqrt(1 - u * u), down = y + 0.5 - ty - sag;
-      // One pixel wide at the sides, two in the middle.
-      const slot = Math.abs(x + 0.5 - cx) < 1 || [-10, -6, 5, 9].includes(x - cx);
-      if (slot && down > 2 && down < 6.6) return down < 3 ? C.lamp : Math.abs(x + 0.5 - cx) < 7 ? C.lampCore : C.lampHot;
+      if (near(x) && down > 2 && down < 6.6) return down < 3 ? C.lamp : Math.abs(x + 0.5 - cx) < 7 ? C.lampCore : C.lampHot;
       return ['#6f4a5a', '#54303f', '#3d2130', '#2a1521'][k];
     } });
     parts.push({ mat: 'brass', z: 2.4, group: 'drum', at: tube(rx + 0.3, ty - 0.2, ty + 1.5, ry) });
@@ -823,7 +827,7 @@
         const lamp = Math.hypot((x + 0.5 - cx) / 6.5, (y + 0.5 - ty - 1.4) / 1.6);
         if (lamp < 0.62) return C.lampCore;
         if (lamp < 1) return C.lampHot;
-        if (y + 0.5 < ty + 0.2) return [-7, -4, 3, 6].includes(x - cx) || Math.abs(x + 0.5 - cx) < 1 ? C.lamp : '#54303f';
+        if (y + 0.5 < ty + 0.2) return far(x) ? C.lamp : '#54303f';
         return C.lampDim;
       } });
     const spr = solids(32, 32, parts);
@@ -847,8 +851,14 @@
     }
     return inside;
   }
+
+  /** The icon moves in icon.gif: this many frames, then it starts over. The first frame is icon.png. */
+  const ICON_FRAMES = 24;
+
   /** The 32×32 mod icon: a slime ball bouncing out of a glowing zoetrope drum, on a bevelled plum tile. */
-  function icon() {
+  function icon(f = 0) {
+    // How far a ball is below its highest point (0..1), for a head start in its leap.
+    const drop = (start) => 1 - bounce(0.5 + start + f / ICON_FRAMES);
     const W = 32, H = 32;
     const sub = canvas(W, H);
     const c = sub.getContext('2d', { willReadFrequently: true });
@@ -866,17 +876,22 @@
     }
 
     // Its shadow, the drum, and the ball at three moments of its leap.
-    const art = S.drum(), at = reader(c, W, H);
+    const art = S.drum(90 * f / ICON_FRAMES), at = reader(c, W, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (inner(x, y) && art.data[y] && art.data[y][x]) px(c, x, y, shade(at(x, y), 0.5));
     }
     draw(c, art, -1, -1);
     const ghost = (d, fill, light, dark, line) => S.ball(d, d, { fill, light, dark, outline: line });
-    draw(c, ghost(5, C.slimeDark, C.slime, C.slimeDeep, C.ink), 2, 8);
-    draw(c, ghost(5, C.slimeDark, C.slime, C.slimeDeep, C.ink), 23, 8);
-    const ball = solids(32, 32, [{ mat: 'slime', group: 'ball', at: (X, Y) => dome(X, Y, 16, 7.6, 4.9) }]);
+    const small = (start) => 8 + Math.round(4 * (drop(start) - 0.25));
+    draw(c, ghost(5, C.slimeDark, C.slime, C.slimeDeep, C.ink), 2, small(-0.25));
+    draw(c, ghost(5, C.slimeDark, C.slime, C.slimeDeep, C.ink), 23, small(0.25));
+    // The big ball falls six pixels and lands on the lamp, where it is squashed.
+    const down = Math.round(6 * drop(0)), flat = f > 10 && f < 14;
+    const ball = solids(32, 32, [{ mat: 'slime', group: 'ball', at: flat
+      ? (X, Y) => dome(16 + (X - 16) * 0.86, 14.6 + (Y - 14.6) * 1.2, 16, 14.6, 4.9)
+      : (X, Y) => dome(X, Y - down, 16, 7.6, 4.9) }]);
     draw(c, outline(ball), -1, -1);
-    px(c, 13, 5, C.white); px(c, 14, 5, C.white); px(c, 13, 6, C.white);
+    [[13, 5], [14, 5], [13, 6]].forEach(([x, y]) => px(c, flat ? x - 1 : x, y + down + (flat ? 1 : 0), C.white));
 
     // Bevelled edge: lit along the top and left, in shadow along the bottom and right.
     frame(c, W, H, 3, C.ink, null);
