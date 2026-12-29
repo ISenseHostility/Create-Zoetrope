@@ -45,6 +45,7 @@ const badges = [
 
 const jobs = [
   { page: 'icon.html', query: { scale: 16 }, out: 'icon.png' },
+  { page: 'icon.html', query: { scale: 16 }, out: 'icon.gif', frames: 24, delay: 80 },
   { page: 'icon.html', query: { scale: 8 }, out: '../src/main/resources/createzoetrope.png' },
   { page: 'logo.html', out: 'logo.png' },
   { page: 'banner.html', out: 'banner.png' },
@@ -67,12 +68,17 @@ function gif(frames, delay) {
   // One palette for the whole loop, so that colours don't flicker. The last entry means "see-through".
   const all = new Uint8Array(pngs.reduce((n, p) => n + p.data.length, 0));
   pngs.reduce((at, p) => { all.set(p.data, at); return at + p.data.length; }, 0);
-  const palette = quantize(all, 254);
+  // Pixel art keeps its exact colours when they fit; anything more gets the nearest 254.
+  const colors = [...new Set(new Uint32Array(all.buffer).filter((c) => c >>> 24 >= 128))];
+  const exact = colors.length <= 254 && new Map(colors.map((c, i) => [c, i]));
+  const palette = exact ? colors.map((c) => [c & 255, (c >> 8) & 255, (c >> 16) & 255]) : quantize(all, 254);
   while (palette.length < 256) palette.push([0, 0, 0]);
   const enc = GIFEncoder();
   let last = null;
   pngs.forEach((p, k) => {
-    const index = applyPalette(p.data, palette.slice(0, 255));
+    const index = exact
+      ? Uint8Array.from({ length: width * height }, (_, i) => exact.get(p.data.readUInt32LE(i * 4)) ?? CLEAR)
+      : applyPalette(p.data, palette.slice(0, 255));
     const out = new Uint8Array(index);
     for (let i = 0; i < index.length; i++) if (p.data[i * 4 + 3] < 128 || (last && last[i] === index[i])) out[i] = CLEAR;
     enc.writeFrame(out, width, height, { palette: k === 0 ? palette : undefined, delay, transparent: true, transparentIndex: CLEAR, dispose: 1, repeat: 0 });
