@@ -28,30 +28,29 @@
   </div>
 </div>
 <script>
-  const { C, canvas, px, vGradient, glow, draw, S, turntable, beam, curtain, frame, scaled, dither, ready } = PX;
+  const { C, px, vGradient, glow, draw, S, turntable, beam, curtain, frame, dither, clock, leap, dust, loop, show } = PX;
   const W = 200, H = 26, SCALE = 8, FLOOR = 22;
 
-  const art = canvas(W, H);
-  const c = art.getContext('2d', { willReadFrequently: true });
-  vGradient(c, 0, 0, W, H, [C.w1, C.w2, C.w3, C.w4]);
-  const inside = frame(c, W, H, 3, C.ink, null);
-  const inner = (x, y) => inside(x, y) && x > 0 && y > 0 && x < W - 1 && y < H - 1;
-  const wall = (x, y) => inner(x, y) && y < FLOOR;
-  // A picture on the wall at the right, and the lens that throws it at the left.
-  glow(c, 168, 12, 20, [C.w4, C.w5], wall);
-  beam(c, W, H, { x: 55, y0: 13, y1: 15 }, { x: 157, y0: 4, y1: 20 }, [0.32, 0.14], wall);
-  for (let y = 4; y < 21; y++) for (let x = 157; x < 179; x++) px(c, x, y, dither(x, y, Math.hypot(x - 168, y - 12) / 16, C.lampCore, '#ffe0a0'));
-  const ball = S.ball(8);
-  draw(c, ball, 163, 6);
-  for (let x = 1; x < W - 1; x++) for (let y = FLOOR; y < H - 1; y++) if (inner(x, y)) px(c, x, y, y === FLOOR ? C.woodLight : y === FLOOR + 1 ? C.woodDark : C.woodDeep);
-  turntable(c, 24, 15, { rx: 15, ry: 4.6, wall: 3, lamp: [4, 7], high: 7, ball: 4, frame: 3 });
-  draw(c, S.lens(), 38, FLOOR - 11);
+  show(W, H, SCALE, (c) => {
+    vGradient(c, 0, 0, W, H, [C.w1, C.w2, C.w3, C.w4]);
+    const inside = frame(c, W, H, 3, C.ink, null);
+    const inner = (x, y) => inside(x, y) && x > 0 && y > 0 && x < W - 1 && y < H - 1;
+    const wall = (x, y) => inner(x, y) && y < FLOOR;
+    // A picture on the wall at the right, and the lens that throws it at the left.
+    glow(c, 168, 12, 20, [C.w4, C.w5], wall);
+    const from = { x: 55, y0: 13, y1: 15 }, to = { x: 157, y0: 4, y1: 20 };
+    beam(c, W, H, from, to, [0.32, 0.14], wall);
+    dust(c, from, to, 14, 5, wall);
+    for (let y = 4; y < 21; y++) for (let x = 157; x < 179; x++) px(c, x, y, dither(x, y, Math.hypot(x - 168, y - 12) / 16, C.lampCore, '#ffe0a0'));
+    leap(c, loop(2, 0.25), 8, 168, 21, 7);
+    for (let x = 1; x < W - 1; x++) for (let y = FLOOR; y < H - 1; y++) if (inner(x, y)) px(c, x, y, y === FLOOR ? C.woodLight : y === FLOOR + 1 ? C.woodDark : C.woodDeep);
+    turntable(c, 24, 15, { rx: 15, ry: 4.6, wall: 3, lamp: [4, 7], high: 7, ball: 4, frame: 3 + clock.at });
+    draw(c, S.lens(), 38, FLOOR - 11);
 
-  curtain(c, 1, 6, () => FLOOR + 1, inner, 4);
-  curtain(c, W - 7, 6, () => FLOOR + 1, inner, 9);
-  frame(c, W, H, 3, C.ink, null);
-  document.getElementById('art').prepend(scaled(art, SCALE));
-  ready();
+    curtain(c, 1, 6, () => FLOOR + 1, inner, 4);
+    curtain(c, W - 7, 6, () => FLOOR + 1, inner, 9);
+    frame(c, W, H, 3, C.ink, null);
+  }, 24);
 </script>
 </body>
 </html>

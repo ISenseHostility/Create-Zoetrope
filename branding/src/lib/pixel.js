@@ -454,12 +454,12 @@
     '..##...',
   ], { fill: C.cream, light: C.creamLight, dark: C.creamDark, outline: C.ink });
 
-  S.gear = (d = 13) => {
+  S.gear = (d = 13, turned = 0) => {
     const c = d / 2;
     const inside = (x, y) => {
       const dx = x + 0.5 - c, dy = y + 0.5 - c;
       const r = Math.hypot(dx, dy);
-      const a = Math.atan2(dy, dx) + Math.PI / 8;
+      const a = Math.atan2(dy, dx) + Math.PI / 8 - turned;
       const tooth = ((a / (Math.PI / 4)) % 1 + 1) % 1 < 0.5;
       if (r < d * 0.16) return false;
       return r <= d * 0.36 || (r <= d * 0.5 && tooth);
@@ -486,7 +486,7 @@
     '############....',
   ], { fill: C.slime, light: C.slimeLight, dark: C.slimeDark, outline: C.ink });
 
-  S.bubble = () => {
+  S.bubble = (typed = 3) => {
     const inside = (x, y) => {
       const X = x + 0.5, Y = y + 0.5;
       const inRect = (X >= 1 && X <= 14 && Y >= 0 && Y <= 9) && !(
@@ -494,7 +494,7 @@
       const tail = Y > 9 && Y <= 12 && X >= 3 && X <= 3 + (12 - Y) * 1.4 + 0.5;
       return inRect || tail;
     };
-    const dots = [[4, 4], [5, 4], [7, 4], [8, 4], [10, 4], [11, 4], [4, 5], [5, 5], [7, 5], [8, 5], [10, 5], [11, 5]];
+    const dots = [[4, 4], [5, 4], [4, 5], [5, 5], [7, 4], [8, 4], [7, 5], [8, 5], [10, 4], [11, 4], [10, 5], [11, 5]].slice(0, typed * 4);
     return bevel(15, 12, inside, {
       fill: C.cream, light: C.creamLight, dark: C.creamDark, outline: C.ink,
       paint: (x, y) => (dots.some(([a, b]) => a === x && b === y) ? C.w3 : null),
@@ -561,6 +561,12 @@
         return (x + 0.5) / w + (y + 0.5) / h > 1.42 ? (cols.dark || C.slimeDark) : c;
       },
     });
+  };
+
+  /** Draws the ball bouncing on `ground`, `high` pixels up at most. */
+  const leap = (ctx, t, d, cx, ground, high) => {
+    const spr = S.bouncing(t, d);
+    draw(ctx, spr, Math.round(cx - spr.w / 2), ground - spr.h - Math.round(bounce(t) * high));
   };
 
   /** The ball's shadow on the ground. */
@@ -666,10 +672,11 @@
    * The Zoetrope itself, seen from a little above: twelve balls standing around
    * the rim of a turntable with a lamp in the middle. `frame` (0..11) moves
    * every place on the rim on by one picture, just as the strobe does. `filled`
-   * leaves places empty, and `blur` smears the balls the way they look without a strobe.
+   * leaves places empty, and `blur` smears the balls the way they look without a strobe:
+   * that smear is `spin` degrees further around. `turn` (0..1) turns the drum itself by a place.
    */
   function turntable(ctx, cx, cy, opts = {}) {
-    const { rx = 27, ry = 8.5, frame = 0, high = 11, ball = 6, lit = true, lamp = [7, 11], wall = 5, filled = () => true, blur = false } = opts;
+    const { rx = 27, ry = 8.5, frame = 0, high = 11, ball = 6, lit = true, lamp = [7, 11], wall = 5, filled = () => true, blur = false, spin = 0, turn = 0 } = opts;
     const el = (x, y, ax, ay, oy = 0) => Math.hypot((x + 0.5 - cx) / ax, (y + 0.5 - cy - oy) / ay);
     const spots = Array.from({ length: 12 }, (_, k) => {
       const a = (k + 0.5) / 12 * Math.PI * 2 - Math.PI / 2;
@@ -689,7 +696,7 @@
       if (top > 1 && !side) continue;
       const u = (x + 0.5 - cx) / rx;
       if (side) {
-        const seam = Math.abs(((Math.asin(Math.max(-1, Math.min(1, u))) / (Math.PI / 6)) % 1 + 1.5) % 1 - 0.5) < 0.07;
+        const seam = Math.abs(((Math.asin(Math.max(-1, Math.min(1, u))) / (Math.PI / 6) + turn) % 1 + 1.5) % 1 - 0.5) < 0.07;
         px(ctx, x, y, seam ? C.birchDark : u < -0.45 ? C.birchLight : u < 0.5 ? C.birch : C.birchDark);
         continue;
       }
@@ -710,7 +717,8 @@
     const smear = (from, to) => {
       for (let deg = from; deg < to; deg += 1) {
         const a = deg / 180 * Math.PI, x = Math.round(cx + Math.cos(a) * rx * 0.78 - 0.5), y = Math.round(cy + Math.sin(a) * ry * 0.72 - high * 0.55);
-        [C.slimeDeep, C.slimeLight, C.slime, C.slimeDark, C.slimeDeep].forEach((col, j) => px(ctx, x, y - 4 + j, j === 1 && (deg % 40) > 22 ? C.slime : j === 2 && (deg % 40) > 30 ? C.slimeDark : col));
+        const streak = (deg + spin) % 40;
+        [C.slimeDeep, C.slimeLight, C.slime, C.slimeDark, C.slimeDeep].forEach((col, j) => px(ctx, x, y - 4 + j, j === 1 && streak > 22 ? C.slime : j === 2 && streak > 30 ? C.slimeDark : col));
       }
     };
     if (blur) smear(180, 360); else spots.filter((s) => s.deep < 0).sort((a, b) => a.y - b.y).forEach(put);
@@ -732,7 +740,7 @@
     if (blur) smear(0, 181); else spots.filter((s) => s.deep >= 0).sort((a, b) => a.y - b.y).forEach(put);
     // Little posts between the places along the front of the rim.
     for (let k = 0; k < 12; k++) {
-      const a = k / 12 * Math.PI * 2, y = cy + Math.sin(a) * ry;
+      const a = (k + turn) / 12 * Math.PI * 2, y = cy + Math.sin(a) * ry;
       if (Math.sin(a) < -0.1) continue;
       const x = Math.round(cx + Math.cos(a) * (rx - 1.2));
       for (let j = -2; j <= 1; j++) { px(ctx, x - 1, Math.round(y) + j, C.birchLight); px(ctx, x, Math.round(y) + j, C.birchDark); }
@@ -753,6 +761,17 @@
         if (edge < 1 && (x + y) % 2) continue;
         px(ctx, x, y, mix(at(x, y), C.lampHot, q));
       }
+    }
+  }
+
+  /** Dust in a light beam between two edges, drifting in and out of sight. There is none on the first frame. */
+  function dust(ctx, from, to, count, seed, mask_) {
+    const rand = rng(seed);
+    for (let k = 0; k < count; k++) {
+      const t = 0.1 + rand() * 0.85, up = rand(), start = 1 + Math.floor(rand() * 17), age = clock.at % 24 - start;
+      const x = Math.round(from.x + (to.x - from.x) * t) + Math.floor(age / 3);
+      const y = Math.round(from.y0 + (to.y0 - from.y0) * t + (from.y1 - from.y0 + (to.y1 - from.y1 - to.y0 + from.y0) * t) * up);
+      if (age >= 0 && age < 6 && x < to.x && (!mask_ || mask_(x, y))) px(ctx, x, y, C.lampHot);
     }
   }
 
@@ -904,6 +923,51 @@
     return sub;
   }
 
+  // --------------------------------------------------------------- movement
+  /** Where the loop is: frame `at` of `frames`. `show` sets it and everything that moves reads it. A PNG is frame 0. */
+  const clock = { at: 0, frames: 24 };
+
+  /** How far (0..1) something is on its way that starts over `times` times per loop. It is `phase` on the first frame. */
+  function loop(times = 1, phase = 0) {
+    return ((clock.at * times / clock.frames + phase) % 1 + 1) % 1;
+  }
+
+  /** A sine wave from -1 to 1 with `times` periods per loop. It is 0 on the first frame. */
+  function sway(times = 1) {
+    return Math.sin(2 * Math.PI * loop(times));
+  }
+
+  /** A shine that sweeps over a sprite once per loop, from the top left. */
+  function glint(spr, t = loop(), keep = C.ink) {
+    const at = Math.round(t * 2.2 * (spr.w + spr.h)) - 3;
+    return { w: spr.w, h: spr.h, data: spr.data.map((row, y) => row.map((c, x) => (
+      c && c !== keep && at > 0 && x + y >= at && x + y < at + 3 ? mix(c, '#ffffff', x + y === at + 1 ? 0.6 : 0.3) : c))) };
+  }
+
+  /** 1 while it is the turn of ingredient `i` to hop, and 0 otherwise. They go one after another. */
+  function hop(i) {
+    const turn = clock.at - 3 - i * 4;
+    return turn >= 0 && turn < 3 ? 1 : 0;
+  }
+
+  /** Paints the art `scale` times as big into the page, and lets the renderer ask for every other frame of the loop. */
+  function show(w, h, scale, paint, frames = 24, into = document.getElementById('art')) {
+    const big = canvas(w * scale, h * scale), out = big.getContext('2d');
+    out.imageSmoothingEnabled = false;
+    into.prepend(big);
+    global.FRAMES = frames;
+    global.renderFrame = (at) => {
+      clock.at = at;
+      clock.frames = frames;
+      const art = canvas(w, h);
+      paint(art.getContext('2d', { willReadFrequently: true }));
+      out.clearRect(0, 0, big.width, big.height);
+      out.drawImage(art, 0, 0, big.width, big.height);
+    };
+    global.renderFrame(0);
+    ready();
+  }
+
   /** Marks the page as finished once fonts are loaded (the renderer waits on this). */
   function ready() {
     document.fonts.ready.then(() => requestAnimationFrame(() => { document.body.dataset.ready = '1'; }));
@@ -915,6 +979,6 @@
   }
   global.PX = {
     C, rng, canvas, px, rect, scaled, shade, mix, reader, dither, vGradient, glow, sprite, bevel, mask, draw, compose,
-    outline, shaded, spriteCanvas, S, bounce, cog, turntable, beam, curtain, strip, frame, icon, ready, param,
+    outline, shaded, spriteCanvas, S, bounce, leap, cog, turntable, beam, dust, curtain, strip, frame, icon, clock, loop, sway, glint, hop, show, ready, param,
   };
 })(window);

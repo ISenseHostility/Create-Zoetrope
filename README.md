@@ -22,7 +22,7 @@
 </div>
 
 <a name="about"></a>
-<img src="branding/headers/about.png" alt="About" width="100%">
+<img src="branding/headers/about.gif" alt="About" width="100%">
 
 **Create: Zoetrope** is a small addon for [Create](https://www.curseforge.com/minecraft/mc-mods/create) that lets you make your own animations out of items. The **Zoetrope** is a turntable with twelve slots. Put an item in each one, spin it with a shaft and switch on the strobe, and the blur turns into a single moving picture. Then snap a **Projection Lens** to its side and watch it on your wall.
 
@@ -31,7 +31,7 @@
 </div>
 
 <a name="features"></a>
-<img src="branding/headers/features.png" alt="Features" width="100%">
+<img src="branding/headers/features.gif" alt="Features" width="100%">
 
 - **🎞️ Twelve frames, any item:** items, blocks, mob heads and filled maps all work as frames. Draw twelve maps, and you have your own cartoon.
 - **🔧 Pose every frame:** right-click a slot with a wrench to set its height, tilt and turn. You can do it while the drum is spinning, and see the animation change.
@@ -42,9 +42,9 @@
 - **🥽 At home in Create:** two Ponder scenes, goggle readouts, value panels, stress and Create's own item tooltips.
 
 <a name="how-it-works"></a>
-<img src="branding/headers/how-it-works.png" alt="How it works" width="100%">
+<img src="branding/headers/how-it-works.gif" alt="How it works" width="100%">
 
-<img src="branding/how-it-works.png" alt="Fill it with twelve items, spin it with a shaft, strobe it with redstone, project it with a lens" width="100%">
+<img src="branding/how-it-works.gif" alt="Fill it with twelve items, spin it with a shaft, strobe it with redstone, project it with a lens" width="100%">
 
 1. **Place it** on top of a vertical shaft. It fills a 3x3 space, like the large water wheel.
 2. **Add frames** by right-clicking the slots with any item. An empty hand takes a frame out. The drum has to stand still for this.
@@ -52,7 +52,7 @@
 4. **Spin it.** Goggles show the frame rate.
 5. **Power it** with redstone anywhere along the edge to turn on the strobe.
 
-<img src="branding/speed.png" alt="16 RPM is 3.2 frames per second, 64 RPM is 12.8, 120 RPM is 24 and 256 RPM is 51.2" width="100%">
+<img src="branding/speed.gif" alt="16 RPM is 3.2 frames per second, 64 RPM is 12.8, 120 RPM is 24 and 256 RPM is 51.2" width="100%">
 
 <div align="center">
 <img src="branding/in-game/strobe.gif" alt="In the game: the same drum with the strobe off, then on" width="560">
@@ -62,22 +62,22 @@
 > Hold **W** while hovering over either block in your inventory to Ponder it.
 
 <a name="projection"></a>
-<img src="branding/headers/projection.png" alt="On the big screen" width="100%">
+<img src="branding/headers/projection.gif" alt="On the big screen" width="100%">
 
 Right-click a side of the Zoetrope with a **Projection Lens**. It snaps to the middle of that side, turns on the strobe without any redstone, and plays the animation on the first solid wall it faces. The light passes through glass, so you can hide the machine behind a window.
 
 The value panel on top of the lens sets the size of the picture. The picture starts level with the lens and grows upwards. If nothing shows up, look at the lens with goggles on: they tell you what's missing.
 
 <a name="recipes"></a>
-<img src="branding/headers/recipes.png" alt="Recipes" width="100%">
+<img src="branding/headers/recipes.gif" alt="Recipes" width="100%">
 
-<img src="branding/recipes.png" alt="Zoetrope: a redstone lamp over three wooden slabs over andesite alloy, a shaft and andesite alloy. Projection Lens: glass between three copper ingots, with andesite alloy below." width="100%">
+<img src="branding/recipes.gif" alt="Zoetrope: a redstone lamp over three wooden slabs over andesite alloy, a shaft and andesite alloy. Projection Lens: glass between three copper ingots, with andesite alloy below." width="100%">
 
 - **Zoetrope:** a redstone lamp, three wooden slabs of any kind, two andesite alloy and a shaft.
 - **Projection Lens:** three copper ingots, glass and an andesite alloy.
 
 <a name="installation"></a>
-<img src="branding/headers/installation.png" alt="Installation" width="100%">
+<img src="branding/headers/installation.gif" alt="Installation" width="100%">
 
 Download the file for your Minecraft version and loader from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/create-zoetrope) and put it in your `mods` folder, together with what it needs:
 
@@ -91,7 +91,7 @@ Download the file for your Minecraft version and loader from [CurseForge](https:
 In multiplayer, both the server and the players need it, just like Create.
 
 <a name="supported-versions"></a>
-<img src="branding/headers/supported-versions.png" alt="Supported versions" width="100%">
+<img src="branding/headers/supported-versions.gif" alt="Supported versions" width="100%">
 
 Every version below is a long-term support (**LTS**) version: they all get new features and bug fixes.
 
@@ -106,7 +106,7 @@ Every version below is a long-term support (**LTS**) version: they all get new f
 The gaps are versions that Create isn't out for. There is no official Create for Minecraft 26.x yet, so those files are for [Create Fly](https://www.curseforge.com/minecraft/mc-mods/create-fly), an unofficial port of Create to Fabric by ZurrTum.
 
 <a name="faq"></a>
-<img src="branding/headers/faq.png" alt="FAQ" width="100%">
+<img src="branding/headers/faq.gif" alt="FAQ" width="100%">
 
 **All I see is a blur. Where's the animation?**<br>
 Turn on the strobe: give any block along the edge of the Zoetrope a redstone signal, or snap a Projection Lens to its side.
@@ -133,7 +133,7 @@ No. The Zoetrope stays where you build it.
 A real zoetrope needs a light that flashes in time with the drum. Copying that would depend on everyone's frame rate, so the mod turns the drum in whole steps of 30 degrees instead. The drum looks the same after every step, so it seems to stand still, while each place on the rim shows the next frame.
 
 <a name="building"></a>
-<img src="branding/headers/building.png" alt="Building from source" width="100%">
+<img src="branding/headers/building.gif" alt="Building from source" width="100%">
 
 You need Java 25.
 
@@ -159,13 +159,13 @@ Add `-Pmc=…` to any Gradle command to use another Minecraft version. Each one 
 **Branding:** the images are drawn in code too. See [`branding/`](branding).
 
 <a name="support"></a>
-<img src="branding/headers/support.png" alt="Support" width="100%">
+<img src="branding/headers/support.gif" alt="Support" width="100%">
 
 Found a bug, or have an idea? Open an [issue](https://github.com/ISenseHostility/Create-Zoetrope/issues). For a bug, please include your Minecraft, loader and Create versions, and your `latest.log`.
 
 Create: Zoetrope is a fan-made addon. It isn't made or endorsed by the Create team or Mojang.
 
-<img src="branding/footer.png" alt="Keep it spinning. Psst: every blank wall is a cinema." width="100%">
+<img src="branding/footer.gif" alt="Keep it spinning. Psst: every blank wall is a cinema." width="100%">
 
 <div align="center">
 
