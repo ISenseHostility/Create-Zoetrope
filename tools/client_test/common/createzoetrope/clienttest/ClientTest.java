@@ -360,6 +360,8 @@ public final class ClientTest implements Runnable {
         xdotool("mouseup", "" + LEFT);
         double changed = difference("transparency-before-breaking", "transparency-breaking", 1040, 460, 60, 110);
         check("cracks show with improved transparency (" + Math.round(changed * 100) + "% of the rim)", () -> changed > 0.05);
+        double grey = grey("transparency-breaking", 1040, 460, 60, 110);
+        check("... and only darken the wood (" + Math.round(grey * 100) + "% grey)", () -> grey < 0.05);
         check("the game goes on with improved transparency", () -> mc.player != null);
         client(() -> Game.improveTransparency(mc, false));
     }
@@ -505,6 +507,23 @@ public final class ClientTest implements Runnable {
                         break;
                     }
         return changed / (double) (width * height);
+    }
+
+    /** Which part of an area is grey, from 0 to 1. The wood isn't, but the texture of the cracks is. */
+    private double grey(String name, int left, int top, int width, int height) throws Exception {
+        BufferedImage image = ImageIO.read(out.resolve(name + ".png").toFile());
+        int grey = 0;
+        for (int x = left; x < left + width; x++) {
+            for (int y = top; y < top + height; y++) {
+                int color = image.getRGB(x, y);
+                int red = color >> 16 & 255;
+                int green = color >> 8 & 255;
+                int blue = color & 255;
+                if (Math.max(red, Math.max(green, blue)) - Math.min(red, Math.min(green, blue)) < 24)
+                    grey++;
+            }
+        }
+        return grey / (double) (width * height);
     }
 
     /** Several pictures in a row, so many a second, next to each other in one file. */

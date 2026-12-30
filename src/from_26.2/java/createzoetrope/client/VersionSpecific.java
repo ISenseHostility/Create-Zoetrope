@@ -36,6 +36,6 @@ final class VersionSpecific {
 
     /** Draws lines in place of the block outline. */
     static void drawOutline(LevelRenderContext context, SubmitNodeCollector.CustomGeometryRenderer lines) {
-        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), OutlineType.get(), lines);
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), OverlayTypes.outline(), lines);
     }
 }

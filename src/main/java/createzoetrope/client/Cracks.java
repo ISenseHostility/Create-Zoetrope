@@ -17,7 +17,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,7 +49,7 @@ final class Cracks {
     static void submit(BlockStateModel model, int progress, PoseStack poseStack, SubmitNodeCollector collector) {
         List<BlockStateModelPart> parts = new ArrayList<>();
         model.collectParts(RandomSource.create(), parts);
-        collector.order(1).submitCustomGeometry(poseStack, ModelBakery.DESTROY_TYPES.get(progress), (pose, buffer) -> {
+        collector.order(1).submitCustomGeometry(poseStack, OverlayTypes.cracks(progress), (pose, buffer) -> {
             for (BlockStateModelPart part : parts) {
                 part.getQuads(null).forEach(quad -> draw(quad, pose, buffer));
                 for (Direction side : Direction.values())
