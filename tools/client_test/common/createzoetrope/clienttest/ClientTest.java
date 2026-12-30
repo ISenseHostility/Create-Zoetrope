@@ -340,7 +340,7 @@ public final class ClientTest implements Runnable {
         until("the scenes to close", () -> Game.screen(mc) == null);
     }
 
-    /** Looking at a drum used to crash 26.3 with this on. */
+    /** Looking at a drum used to crash 26.3 with this on. Breaking one draws something else again. */
     private void transparency() throws Exception {
         command("gamemode creative @a");
         client(() -> Game.improveTransparency(mc, true));
@@ -350,6 +350,16 @@ public final class ClientTest implements Runnable {
         aim(new double[] {36, GROUND + 3, 47}, new Vec3(62, DRUM + 5, 40.5));
         sleep(2500);
         shot("transparency-picture");
+        command("gamemode survival @a");
+        command("clear @a");
+        aimAtSlot(2);
+        shot("transparency-before-breaking");
+        xdotool("mousedown", "" + LEFT);
+        sleep(1500);
+        shot("transparency-breaking");
+        xdotool("mouseup", "" + LEFT);
+        double changed = difference("transparency-before-breaking", "transparency-breaking", 1040, 460, 60, 110);
+        check("cracks show with improved transparency (" + Math.round(changed * 100) + "% of the rim)", () -> changed > 0.05);
         check("the game goes on with improved transparency", () -> mc.player != null);
         client(() -> Game.improveTransparency(mc, false));
     }
