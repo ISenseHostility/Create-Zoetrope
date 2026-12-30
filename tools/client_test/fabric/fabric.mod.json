@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "createzoetrope_clienttest",
+  "version": "1.0.0",
+  "name": "Create: Zoetrope client test",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["createzoetrope.clienttest.FabricEntry"]
+  },
+  "depends": {
+    "createzoetrope": "*"
+  }
+}

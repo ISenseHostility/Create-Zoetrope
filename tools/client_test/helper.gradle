@@ -1,0 +1,60 @@
+// Adds the helper mod to the game for run.sh, as a source set of its own that no jar is made from.
+def here = System.getenv('CLIENT_TEST_HERE')
+def family = System.getenv('CLIENT_TEST_FAMILY')
+def loader = System.getenv('CLIENT_TEST_LOADER')
+def out = System.getenv('CLIENT_TEST_OUT')
+
+allprojects { Project p ->
+    def forge = p.path == ':forge'
+    if (p.path == ':' && family == '1.20.1' || p.path != ':' && forge != (loader == 'forge'))
+        return
+
+    p.pluginManager.withPlugin('java') {
+        p.sourceSets {
+            clienttest {
+                java.srcDirs = ["$here/common", "$here/$family", "$here/$loader"]
+                resources.srcDirs = ["$here/$loader"]
+                resources.include '**/*.json'
+                compileClasspath += p.sourceSets.main.output
+                runtimeClasspath += p.sourceSets.main.output
+            }
+        }
+        // Whatever the mod is compiled and run with. The sets of files are only filled in later on.
+        p.afterEvaluate {
+            p.sourceSets.clienttest.compileClasspath += p.sourceSets.main.compileClasspath
+            p.sourceSets.clienttest.runtimeClasspath += p.sourceSets.main.runtimeClasspath
+        }
+    }
+
+    def fabric = {
+        p.loom {
+            mods { createzoetrope_clienttest { sourceSet p.sourceSets.clienttest } }
+            runs {
+                clientTest {
+                    client()
+                    name = 'Client test'
+                    source = p.sourceSets.clienttest
+                    runDir = p.projectDir.toPath().relativize(new File(out, 'game').toPath()).toString()
+                    programArgs '--width', '1280', '--height', '720'
+                }
+            }
+        }
+    }
+    p.pluginManager.withPlugin('net.fabricmc.fabric-loom', fabric)
+    p.pluginManager.withPlugin('fabric-loom', fabric)
+
+    def neoforge = { extension ->
+        extension.runs {
+            clientTest {
+                client()
+                gameDirectory = new File(out, 'game')
+                programArguments.addAll '--width', '1280', '--height', '720'
+            }
+        }
+        p.afterEvaluate {
+            extension.mods.named('createzoetrope') { sourceSet p.sourceSets.clienttest }
+        }
+    }
+    p.pluginManager.withPlugin('net.neoforged.moddev') { neoforge(p.extensions.getByName('neoForge')) }
+    p.pluginManager.withPlugin('net.neoforged.moddev.legacyforge') { neoforge(p.extensions.getByName('legacyForge')) }
+}
