@@ -80,6 +80,8 @@ public class ZoetropeRenderer implements BlockEntityRenderer<ZoetropeBlockEntity
         state.lamp = lit(CachedBuffers.partial(strobe ? LAMP_ON : LAMP_OFF, blockState), zoetrope,
             strobe ? LightCoordsUtil.FULL_BRIGHT : state.lightCoords).extractRenderState();
 
+        state.cracks = Cracks.progress(zoetrope);
+
         state.highlighted = CreateZoetropeClient.highlightedSlot(zoetrope);
         for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++)
             state.frames[slot] = Frame.extract(itemModels, zoetrope, slot);
@@ -99,6 +101,8 @@ public class ZoetropeRenderer implements BlockEntityRenderer<ZoetropeBlockEntity
         poseStack.rotateAround(Axis.YP.rotationDegrees(state.angle), 0.5f, 0.5f, 0.5f);
         state.drum.submit(poseStack, collector);
         state.lamp.submit(poseStack, collector);
+        if (state.cracks >= 0)
+            Cracks.submit(DRUM.get(), state.cracks, poseStack, collector);
 
         poseStack.translate(0.5f, FRAME_CENTER_HEIGHT, 0.5f);
         for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
@@ -125,5 +129,6 @@ public class ZoetropeRenderer implements BlockEntityRenderer<ZoetropeBlockEntity
         private float shaftAngle;
         private float angle;
         private int highlighted;
+        private int cracks;
     }
 }

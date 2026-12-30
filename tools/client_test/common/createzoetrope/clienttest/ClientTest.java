@@ -1,5 +1,6 @@
 package createzoetrope.clienttest;
 
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +9,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+
+import javax.imageio.ImageIO;
 
 import createzoetrope.FrameLayout;
 import createzoetrope.FramePose;
@@ -94,6 +97,7 @@ public final class ClientTest implements Runnable {
         wrenchScreen();
         lensAndValuePanel();
         breakAndPlace();
+        clipboard();
         drums();
         projections();
         goggles();
@@ -199,11 +203,15 @@ public final class ClientTest implements Runnable {
         String before = client(() -> contents(drum(HAND)));
         command("clear @a");
         aimAtSlot(2);
+        shot("before-breaking");
         xdotool("mousedown", "" + LEFT);
         sleep(1500);
         shot("breaking");
         until("the Zoetrope to break", () -> drum(HAND) == null);
         xdotool("mouseup", "" + LEFT);
+        // The far side of the rim, away from the hand and from what flies off
+        double changed = difference("before-breaking", "breaking", 1040, 460, 60, 110);
+        check("cracks show while it is being broken (" + Math.round(changed * 100) + "% of the rim)", () -> changed > 0.05);
         // It can roll off to any side
         command("execute as @a at @e[type=item,nbt={Item:{id:\"createzoetrope:zoetrope\"}},limit=1] run tp @s ~ ~ ~");
         check("a broken Zoetrope can be picked up", () -> count("createzoetrope:zoetrope") == 1);
@@ -212,6 +220,32 @@ public final class ClientTest implements Runnable {
         aim(BESIDE_HAND, new Vec3(0.5, DRUM, 0.5));
         click(RIGHT);
         check("placed again, it has the same frames and poses", () -> drum(HAND) != null && contents(drum(HAND)).equals(before));
+    }
+
+    /** From one Zoetrope to another that is turning and has other items in it. */
+    private void clipboard() throws Exception {
+        BlockPos other = new BlockPos(10, DRUM, 0);
+        machine(10, 0, 5, "[" + item(0, "apple") + "]");
+        command("fill 6 -60 3 14 -60 6 minecraft:stone");
+        hold("create:clipboard");
+        aimAtSlot(1);
+        String before = client(() -> contents(drum(HAND)));
+        click(RIGHT);
+        check("the clipboard is not put in as a frame", () -> contents(drum(HAND)).equals(before)
+            && heldName().equals("create:clipboard"));
+
+        aim(new double[] {10.5, GROUND + 1, 3.7}, new Vec3(10.5, DRUM + 0.8, 1.6));
+        until("the other Zoetrope", () -> drum(other) != null && drum(other).getSpeed() != 0);
+        click(LEFT);
+        check("the clipboard copies the poses to another Zoetrope", () -> {
+            for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++)
+                if (!drum(other).getPose(slot).equals(drum(HAND).getPose(slot)))
+                    return false;
+            return drum(other).getPose(1).height() == 8;
+        });
+        check("... and leaves its items alone", () -> frame(other, 0).equals("minecraft:apple")
+            && frame(other, 1).equals("minecraft:air"));
+        shot("clipboard-pasted");
     }
 
     private void drums() throws Exception {
@@ -446,6 +480,21 @@ public final class ClientTest implements Runnable {
         sleep(300);
         execute("ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", WIDTH + "x" + HEIGHT, "-i",
             System.getenv("DISPLAY"), "-frames:v", "1", out.resolve(name + ".png").toString());
+    }
+
+    /** Which part of an area looks different in two pictures, from 0 to 1. */
+    private double difference(String first, String second, int left, int top, int width, int height) throws Exception {
+        BufferedImage a = ImageIO.read(out.resolve(first + ".png").toFile());
+        BufferedImage b = ImageIO.read(out.resolve(second + ".png").toFile());
+        int changed = 0;
+        for (int x = left; x < left + width; x++)
+            for (int y = top; y < top + height; y++)
+                for (int shift = 0; shift < 24; shift += 8)
+                    if (Math.abs((a.getRGB(x, y) >> shift & 255) - (b.getRGB(x, y) >> shift & 255)) > 24) {
+                        changed++;
+                        break;
+                    }
+        return changed / (double) (width * height);
     }
 
     /** Several pictures in a row, so many a second, next to each other in one file. */

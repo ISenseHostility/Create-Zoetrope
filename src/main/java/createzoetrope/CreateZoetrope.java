@@ -5,12 +5,16 @@ import java.util.function.Function;
 
 import com.zurrtum.create.AllCreativeModeTabs;
 import com.zurrtum.create.api.stress.BlockStressValues;
+import com.zurrtum.create.content.equipment.clipboard.ClipboardValueSettingsHandler;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -19,6 +23,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
@@ -81,6 +86,19 @@ public class CreateZoetrope implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(SetPosePayload.TYPE, SetPosePayload.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SetPosePayload.TYPE,
             (payload, context) -> payload.handle(context.player()));
+
+        // Create only looks at the block that was clicked, and most slots are on an edge
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            BlockPos center = ZoetropeEdgeBlock.centerOfEdge(level, hit.getBlockPos());
+            InteractionResult result = center == null ? null : ClipboardValueSettingsHandler.rightClickToCopy(level, player,
+                player.getItemInHand(hand), hand, hit, center);
+            return result == null ? InteractionResult.PASS : result;
+        });
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, side) -> {
+            BlockPos center = ZoetropeEdgeBlock.centerOfEdge(level, pos);
+            return center != null && ClipboardValueSettingsHandler.leftClickToPaste(level, player,
+                player.getItemInHand(hand), side, center) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        });
     }
 
     public static Identifier id(String path) {

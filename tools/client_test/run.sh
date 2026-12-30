@@ -81,7 +81,7 @@ status=0
 (cd "$source" && xvfb-run -a -s "-screen 0 1280x720x24" timeout "${CLIENT_TEST_TIMEOUT:-1500}" \
     ./gradlew "$task" "${gradle[@]}" -I "$here/helper.gradle" --console=plain) > "$log" 2>&1 || status=$?
 
-grep -ohE '\[client-test\].*' "$log" | sed 's/^\[client-test\] //' || true
+grep -ohE '\[client-test\] .*' "$log" | sed 's/^\[client-test\] //' || true
 if ! grep -q '\[client-test\] finished' "$log"; then
     tail -40 "$log"
     echo "FAILED: $name did not get to the end (exit $status), see $log"

@@ -5,13 +5,16 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.zurrtum.create.content.equipment.clipboard.ClipboardCloneable;
 import com.zurrtum.create.content.kinetics.base.KineticBlockEntity;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
@@ -39,7 +42,7 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-public class ZoetropeBlockEntity extends KineticBlockEntity {
+public class ZoetropeBlockEntity extends KineticBlockEntity implements ClipboardCloneable {
     public static final int SLOTS = 12;
 
     private static final int MAP_SYNC_INTERVAL = 20;
@@ -147,6 +150,31 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
         level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, 1, 1);
     }
 
+    // Create's clipboard copies all of the poses at once. The items stay where they are.
+
+    @Override
+    public String getClipboardKey() {
+        return CreateZoetrope.ID + ":zoetrope";
+    }
+
+    @Override
+    public boolean writeToClipboard(ValueOutput output, Direction side) {
+        writePoses(output);
+        return true;
+    }
+
+    @Override
+    public boolean readFromClipboard(ValueInput input, Player player, Direction side, boolean simulate) {
+        Optional<List<FramePose>> copied = input.read("Poses", FramePose.CODEC.listOf());
+        if (copied.isEmpty() || !SetPosePayload.canEdit(player, worldPosition))
+            return false;
+        if (!simulate) {
+            setPoses(copied.get());
+            notifyUpdate();
+        }
+        return true;
+    }
+
     // Maps: clients only know the image of a map they were sent, as item frames do
 
     @Override
@@ -182,6 +210,10 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     protected void write(ValueOutput output, boolean clientPacket) {
         super.write(output, clientPacket);
         ContainerHelper.saveAllItems(output, frames);
+        writePoses(output);
+    }
+
+    private void writePoses(ValueOutput output) {
         output.store("Poses", FramePose.CODEC.listOf(), Arrays.asList(poses));
     }
 

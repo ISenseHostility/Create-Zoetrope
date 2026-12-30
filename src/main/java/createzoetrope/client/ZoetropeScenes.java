@@ -81,6 +81,13 @@ public final class ZoetropeScenes {
         }
         scene.idle(50);
 
+        scene.overlay().showControls(front, Pointing.DOWN, 70).rightClick().withItem(new ItemStack(AllItems.CLIPBOARD));
+        scene.overlay().showText(90)
+            .text("A Clipboard copies the poses of all frames with a right-click, and pastes them onto another Zoetrope with a left-click")
+            .pointAt(front)
+            .placeNearTarget();
+        scene.idle(100);
+
         scene.world().setKineticSpeed(shafts, 32);
         scene.world().setKineticSpeed(util.select().position(drum), 32);
         scene.effects().rotationSpeedIndicator(drum.below());
