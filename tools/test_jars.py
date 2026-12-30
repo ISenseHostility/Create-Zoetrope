@@ -44,6 +44,9 @@ AGENT = "create-zoetrope-tests"
 SLOTS = 12
 # How long to wait for anything. Only a broken server ever takes this long.
 PATIENCE = 90
+# NeoForge says this about every mod that was updated since the world was last opened, which is the point of the second start
+UPDATED = re.compile(r".*The following mods have version differences that were not resolved:\n"
+                     r"createzoetrope \(version [\d.]+ -> [\d.]+\)\nThings may not work well\.")
 START_PATIENCE = 600
 
 
@@ -417,7 +420,8 @@ class Server:
         for line in self.lines + ["[end]"]:
             if line.startswith("["):
                 text = "\n".join(entry)
-                if entry and re.search(r"[/ ](WARN|ERROR|FATAL)\]", entry[0]) and "createzoetrope" in text.lower():
+                if entry and re.search(r"[/ ](WARN|ERROR|FATAL)\]", entry[0]) and "createzoetrope" in text.lower() \
+                        and not UPDATED.fullmatch(text):
                     bad.append(text)
                 entry = []
             entry.append(line)
