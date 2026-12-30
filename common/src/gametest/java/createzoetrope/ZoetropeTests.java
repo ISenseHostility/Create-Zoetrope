@@ -2,6 +2,7 @@ package createzoetrope;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.Map;
 
 import com.simibubi.create.AllItems;
@@ -17,6 +18,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -42,6 +46,9 @@ import net.minecraft.world.phys.Vec3;
 /** Fabric runs these as they are, and Forge through its own ForgeTests class. */
 public class ZoetropeTests {
     private static final String TEMPLATE = "createzoetrope:empty";
+    /** A player who isn't really there, but whose clicks count. Every loader has its own. */
+    public static Function<ServerLevel, ServerPlayer> fakePlayer;
+
     private static final BlockPos CENTER = new BlockPos(4, 3, 4);
 
     // Building and breaking
@@ -222,6 +229,55 @@ public class ZoetropeTests {
         player.setPos(Vec3.atCenterOf(zoetrope.getBlockPos()).add(3, 0, 0));
         packet.handle(player);
         helper.assertTrue(zoetrope.getPose(3).equals(new FramePose(5, -40, 90)), "the pose did not arrive");
+        helper.succeed();
+    }
+
+    // Clipboard
+
+    /** With real clicks, because they have to be caught before they reach the block. */
+    @GameTest(template = TEMPLATE)
+    public static void aClipboardCopiesThePosesFromEveryBlock(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        ServerPlayer player = fakePlayer.apply(helper.getLevel());
+        Vec3 beside = Vec3.atCenterOf(zoetrope.getBlockPos()).add(0, 0, 2.5);
+        player.setPos(beside.x, beside.y, beside.z);
+        ItemStack clipboard = AllBlocks.CLIPBOARD.asStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, clipboard);
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    fill(helper);
+                    BlockPos pos = zoetrope.getBlockPos().offset(x, 0, z);
+                    player.gameMode.useItemOn(player, helper.getLevel(), clipboard, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                    assertFilled(helper, zoetrope);
+
+                    // Now something else is in there, which has to stay
+                    for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+                        zoetrope.setFrame(slot, new ItemStack(Items.APPLE));
+                        zoetrope.setPose(slot, FramePose.DEFAULT);
+                    }
+                    player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                        Direction.UP, 320, 0);
+                    assertFootprint(helper, true);
+                    for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+                        helper.assertTrue(zoetrope.getPose(slot).equals(samplePose(slot)),
+                            "did not paste the pose of slot " + slot + " at " + x + ", " + z);
+                        helper.assertTrue(zoetrope.getFrame(slot).is(Items.APPLE), "changed the item in slot " + slot);
+                    }
+                }
+            }
+        }).thenSucceed();
+    }
+
+    /** The clipboard also keeps the settings of other blocks. */
+    @GameTest(template = TEMPLATE)
+    public static void aClipboardWithoutPosesChangesNothing(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        fill(helper);
+        Player player = helper.makeMockSurvivalPlayer();
+        helper.assertTrue(!zoetrope.readFromClipboard(new CompoundTag(), player, Direction.UP, false), "pasted poses that were never copied");
+        assertFilled(helper, zoetrope);
         helper.succeed();
     }
 

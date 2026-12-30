@@ -11,6 +11,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 
 /** Forge would add its own prefixes to the name of the template, so the shared tests can't be registered directly. */
@@ -18,6 +19,7 @@ import net.minecraftforge.gametest.GameTestHolder;
 public class ForgeTests {
     @GameTestGenerator
     public static Collection<TestFunction> sharedTests() {
+        ZoetropeTests.fakePlayer = FakePlayerFactory::getMinecraft;
         return Arrays.stream(ZoetropeTests.class.getDeclaredMethods())
             .filter(method -> method.isAnnotationPresent(GameTest.class))
             .map(ForgeTests::toFunction)

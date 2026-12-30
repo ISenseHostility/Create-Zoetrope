@@ -1,5 +1,6 @@
 package createzoetrope.fabric;
 
+import java.util.SortedSet;
 import java.util.function.Supplier;
 
 import com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes;
@@ -7,10 +8,14 @@ import com.jamieswhiteshirt.reachentityattributes.ReachEntityAttributes;
 import createzoetrope.CreateZoetrope;
 import createzoetrope.Platform;
 import createzoetrope.SetPosePacket;
+import createzoetrope.fabric.mixin.LevelRendererAccessor;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.world.entity.player.Player;
 
 public class FabricPlatform implements Platform {
@@ -31,5 +36,12 @@ public class FabricPlatform implements Platform {
         FriendlyByteBuf buffer = PacketByteBufs.create();
         packet.write(buffer);
         ClientPlayNetworking.send(SetPosePacket.ID, buffer);
+    }
+
+    @Override
+    public int getBreakProgress(BlockPos pos) {
+        SortedSet<BlockDestructionProgress> blows = ((LevelRendererAccessor) Minecraft.getInstance().levelRenderer)
+            .createzoetrope$getDestructionProgress().get(pos.asLong());
+        return blows == null || blows.isEmpty() ? -1 : blows.last().getProgress();
     }
 }

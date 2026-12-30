@@ -7,11 +7,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.simibubi.create.content.equipment.clipboard.ClipboardCloneable;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.utility.CreateLang;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -35,7 +37,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
 
-public class ZoetropeBlockEntity extends KineticBlockEntity {
+public class ZoetropeBlockEntity extends KineticBlockEntity implements ClipboardCloneable {
     public static final int SLOTS = 12;
 
     static final String POSES_TAG = "Poses";
@@ -147,6 +149,30 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
         level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, 1, 1);
     }
 
+    // Create's clipboard copies all of the poses at once. The items stay where they are.
+
+    @Override
+    public String getClipboardKey() {
+        return CreateZoetrope.ID + ":zoetrope";
+    }
+
+    @Override
+    public boolean writeToClipboard(CompoundTag tag, Direction side) {
+        writePoses(tag);
+        return true;
+    }
+
+    @Override
+    public boolean readFromClipboard(CompoundTag tag, Player player, Direction side, boolean simulate) {
+        if (!tag.contains(POSES_TAG) || !SetPosePacket.canEdit(player, worldPosition))
+            return false;
+        if (!simulate) {
+            readPoses(tag);
+            notifyUpdate();
+        }
+        return true;
+    }
+
     // Maps: clients only know the image of a map they were sent, as item frames do
 
     @Override
@@ -193,8 +219,19 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     private void writeFrames(CompoundTag tag) {
         ContainerHelper.saveAllItems(tag, frames, false);
         if (hasPoses())
-            FramePose.CODEC.listOf().encodeStart(NbtOps.INSTANCE, Arrays.asList(poses))
-                .result().ifPresent(list -> tag.put(POSES_TAG, list));
+            writePoses(tag);
+    }
+
+    private void writePoses(CompoundTag tag) {
+        FramePose.CODEC.listOf().encodeStart(NbtOps.INSTANCE, Arrays.asList(poses))
+            .result().ifPresent(list -> tag.put(POSES_TAG, list));
+    }
+
+    private void readPoses(CompoundTag tag) {
+        List<FramePose> list = FramePose.CODEC.listOf()
+            .parse(NbtOps.INSTANCE, tag.getList(POSES_TAG, Tag.TAG_COMPOUND)).result().orElse(List.of());
+        for (int slot = 0; slot < SLOTS; slot++)
+            poses[slot] = slot < list.size() ? list.get(slot) : FramePose.DEFAULT;
     }
 
     @Override
@@ -202,10 +239,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
         super.read(tag, clientPacket);
         Collections.fill(frames, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, frames);
-        List<FramePose> list = FramePose.CODEC.listOf()
-            .parse(NbtOps.INSTANCE, tag.getList(POSES_TAG, Tag.TAG_COMPOUND)).result().orElse(List.of());
-        for (int slot = 0; slot < SLOTS; slot++)
-            poses[slot] = slot < list.size() ? list.get(slot) : FramePose.DEFAULT;
+        readPoses(tag);
         sentMapsTo.clear();
     }
 

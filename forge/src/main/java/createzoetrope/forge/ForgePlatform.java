@@ -3,12 +3,16 @@ package createzoetrope.forge;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedSet;
 import java.util.function.Supplier;
 
 import createzoetrope.CreateZoetrope;
 import createzoetrope.Platform;
 import createzoetrope.SetPosePacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.network.NetworkDirection;
@@ -52,5 +56,11 @@ public class ForgePlatform implements Platform {
     @Override
     public void sendToServer(SetPosePacket packet) {
         CHANNEL.sendToServer(packet);
+    }
+
+    @Override
+    public int getBreakProgress(BlockPos pos) {
+        SortedSet<BlockDestructionProgress> blows = Minecraft.getInstance().levelRenderer.destructionProgress.get(pos.asLong());
+        return blows == null || blows.isEmpty() ? -1 : blows.last().getProgress();
     }
 }

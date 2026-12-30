@@ -3,6 +3,7 @@ package createzoetrope;
 import java.util.ServiceLoader;
 import java.util.function.Supplier;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.world.entity.player.Player;
 
@@ -17,4 +18,7 @@ public interface Platform {
     double getReach(Player player);
 
     void sendToServer(SetPosePacket packet);
+
+    /** How far a block is towards being broken, from 0 to 9, or -1 if it isn't. Only on the client. */
+    int getBreakProgress(BlockPos pos);
 }

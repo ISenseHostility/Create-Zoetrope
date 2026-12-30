@@ -1,6 +1,9 @@
 package createzoetrope.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexMultiConsumer;
 import com.mojang.math.Axis;
 import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
@@ -8,15 +11,19 @@ import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRender
 
 import createzoetrope.CreateZoetrope;
 import createzoetrope.FrameLayout;
+import createzoetrope.Platform;
 import createzoetrope.ZoetropeBlockEntity;
 import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import net.createmod.catnip.animation.AnimationTickHolder;
 import net.createmod.catnip.render.CachedBuffers;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.resources.model.ModelBakery;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -61,7 +68,7 @@ public class ZoetropeRenderer extends SafeBlockEntityRenderer<ZoetropeBlockEntit
             .renderInto(poseStack, buffers.getBuffer(RenderType.solid()));
         KineticBlockEntityRenderer.kineticRotationTransform(
                 CachedBuffers.partial(DRUM, state), zoetrope, Direction.Axis.Y, radians, light)
-            .renderInto(poseStack, buffers.getBuffer(RenderType.solid()));
+            .renderInto(poseStack, withCracks(zoetrope, poseStack, buffers).getBuffer(RenderType.solid()));
         KineticBlockEntityRenderer.kineticRotationTransform(
                 CachedBuffers.partial(strobe ? LAMP_ON : LAMP_OFF, state), zoetrope, Direction.Axis.Y, radians,
                 strobe ? LightTexture.FULL_BRIGHT : light)
@@ -83,5 +90,27 @@ public class ZoetropeRenderer extends SafeBlockEntityRenderer<ZoetropeBlockEntit
                 FrameRenderer.render(zoetrope, slot, poseStack, buffers, light);
             poseStack.popPose();
         }
+    }
+
+    /**
+     * Adds the cracks for a zoetrope that is being broken at one of its edges. The game does the same by itself for
+     * the block that has the renderer, which is the centre.
+     */
+    private static MultiBufferSource withCracks(ZoetropeBlockEntity zoetrope, PoseStack poseStack, MultiBufferSource buffers) {
+        Minecraft mc = Minecraft.getInstance();
+        // Ponder has a level of its own
+        if (zoetrope.getLevel() != mc.level)
+            return buffers;
+        int progress = -1;
+        BlockPos center = zoetrope.getBlockPos();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-1, 0, -1), center.offset(1, 0, 1)))
+            if (!pos.equals(center))
+                progress = Math.max(progress, Platform.INSTANCE.getBreakProgress(pos));
+        if (progress < 0)
+            return buffers;
+        VertexConsumer cracks = new SheetedDecalTextureGenerator(
+            mc.renderBuffers().crumblingBufferSource().getBuffer(ModelBakery.DESTROY_TYPES.get(progress)),
+            poseStack.last().pose(), poseStack.last().normal(), 1);
+        return type -> VertexMultiConsumer.create(cracks, buffers.getBuffer(type));
     }
 }
