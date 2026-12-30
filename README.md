@@ -35,6 +35,7 @@
 
 - **🎞️ Twelve frames, any item:** items, blocks, mob heads and filled maps all work as frames. Draw twelve maps, and you have your own cartoon.
 - **🔧 Pose every frame:** right-click a slot with a wrench to set its height, tilt and turn. You can do it while the drum is spinning, and see the animation change.
+- **📋 Copy a whole animation's poses:** right-click a Zoetrope with Create's Clipboard, and left-click another one to give it the same poses.
 - **⚙️ Runs on rotation:** the speed of the shaft is the frame rate. Turn it the other way, and the animation plays backwards.
 - **💡 Redstone strobe:** without power you see a spinning blur. With it, the drum seems to stand still and the frames come to life.
 - **📽️ Projection Lens:** plays the animation on any solid wall up to 24 blocks away, from 1x1 to 16x16 blocks. Up to four lenses fit around one Zoetrope.
@@ -48,7 +49,7 @@
 
 1. **Place it** on top of a vertical shaft. It fills a 3x3 space, like the large water wheel.
 2. **Add frames** by right-clicking the slots with any item. An empty hand takes a frame out. The drum has to stand still for this.
-3. **Pose them** by right-clicking a slot with a wrench. For a bouncing ball, raise each frame a little more than the last, then bring them back down.
+3. **Pose them** by right-clicking a slot with a wrench. For a bouncing ball, raise each frame a little more than the last, then bring them back down. To use the same poses again, copy them to another Zoetrope with a Clipboard.
 4. **Spin it.** Goggles show the frame rate.
 5. **Power it** with redstone anywhere along the edge to turn on the strobe.
 
@@ -120,8 +121,11 @@ Look at it with goggles on. It needs a Zoetrope behind it and a solid wall withi
 **The picture hangs over the edge of my wall.**<br>
 Pick a smaller size on the value panel on top of the lens, or build a bigger wall.
 
+**Can I copy an animation to another Zoetrope?**<br>
+Its poses, yes. Right-click the first Zoetrope with Create's Clipboard, then left-click the second one. The items aren't copied, so put your own in the slots.
+
 **Which items can't be frames?**<br>
-Only containers with something in them, like a filled shulker box or bundle. That way nobody can nest them without end.
+Only containers with something in them, like a filled shulker box or bundle. That way nobody can nest them without end. A Clipboard can't be put in by hand either, because it copies the poses instead.
 
 **Can I move it with a contraption?**<br>
 No. The Zoetrope stays where you build it.
@@ -147,6 +151,8 @@ You need Java 25.
 | --- | --- |
 | `./gradlew runClient` | Starts the game with Create Fly and the mod |
 | `./gradlew runGameTestServer` | Runs the in-game tests |
+| `python3 tools/test_jars.py --accept-eula` | Tests the finished jars of every branch on real servers |
+| `tools/client_test/run.sh fabric-26.3` | Plays the real game with one of them, and takes screenshots |
 | `python3 tools/make_model.py` | Builds the 3D models again after changing the script |
 | `python3 tools/make_ponder.py` | Builds the Ponder schematics again after changing the script |
 
@@ -154,7 +160,7 @@ Add `-Pmc=…` to any Gradle command to use another Minecraft version. Each one 
 
 **Branches:** [`latest`](https://github.com/ISenseHostility/Create-Zoetrope/tree/latest) builds Minecraft 26.x for Fabric, [`1.21.1`](https://github.com/ISenseHostility/Create-Zoetrope/tree/1.21.1) builds NeoForge, and [`1.20.1`](https://github.com/ISenseHostility/Create-Zoetrope/tree/1.20.1) builds Forge and Fabric.
 
-**Publishing:** the [publish-curseforge](https://github.com/ISenseHostility/Create-Zoetrope/actions/workflows/publish-curseforge.yml) workflow builds and tests every version from its branch, then uploads the files to CurseForge. It needs a repository secret named `CURSEFORGE_TOKEN` (a [CurseForge API token](https://legacy.curseforge.com/account/api-tokens)) and a repository variable named `CURSEFORGE_PROJECT_ID`. Tick *Dry run* to check everything without uploading. The changelog comes from `CHANGELOG.md` on each branch.
+**Publishing:** the [publish-curseforge](https://github.com/ISenseHostility/Create-Zoetrope/actions/workflows/publish-curseforge.yml) workflow builds and tests every version from its branch, then uploads the files to CurseForge. It needs a repository secret named `CURSEFORGE_TOKEN` (a [CurseForge API token](https://legacy.curseforge.com/account/api-tokens)) and a repository variable named `CURSEFORGE_PROJECT_ID`. Tick *Dry run* to check everything without uploading. The changelog comes from `CHANGELOG.md` on each branch. [`releases.json`](releases.json) keeps track of what was uploaded.
 
 **Branding:** the images are drawn in code too. See [`branding/`](branding).
 
