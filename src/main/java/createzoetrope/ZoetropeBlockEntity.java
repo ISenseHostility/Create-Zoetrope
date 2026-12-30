@@ -8,11 +8,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.simibubi.create.content.equipment.clipboard.ClipboardCloneable;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.utility.CreateLang;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentMap;
@@ -40,7 +42,7 @@ import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
 
-public class ZoetropeBlockEntity extends KineticBlockEntity {
+public class ZoetropeBlockEntity extends KineticBlockEntity implements ClipboardCloneable {
     public static final int SLOTS = 12;
 
     private static final int MAP_SYNC_INTERVAL = 20;
@@ -142,6 +144,31 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
         level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, 1, 1);
     }
 
+    // Create's clipboard copies all of the poses at once. The items stay where they are.
+
+    @Override
+    public String getClipboardKey() {
+        return CreateZoetrope.ID + ":zoetrope";
+    }
+
+    @Override
+    public boolean writeToClipboard(HolderLookup.Provider registries, CompoundTag tag, Direction side) {
+        writePoses(tag);
+        return true;
+    }
+
+    @Override
+    public boolean readFromClipboard(HolderLookup.Provider registries, CompoundTag tag, Player player, Direction side,
+                                     boolean simulate) {
+        if (!tag.contains("Poses") || !SetPosePayload.canEdit(player, worldPosition))
+            return false;
+        if (!simulate) {
+            setPoses(readPoses(tag));
+            notifyUpdate();
+        }
+        return true;
+    }
+
     // Maps: clients only know the image of a map they were sent, as item frames do
 
     @Override
@@ -177,8 +204,16 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
         ContainerHelper.saveAllItems(tag, frames, registries);
+        writePoses(tag);
+    }
+
+    private void writePoses(CompoundTag tag) {
         FramePose.CODEC.listOf().encodeStart(NbtOps.INSTANCE, Arrays.asList(poses))
             .ifSuccess(list -> tag.put("Poses", list));
+    }
+
+    private static List<FramePose> readPoses(CompoundTag tag) {
+        return FramePose.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Poses")).result().orElse(List.of());
     }
 
     @Override
@@ -186,7 +221,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity {
         super.read(tag, registries, clientPacket);
         Collections.fill(frames, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(tag, frames, registries);
-        setPoses(FramePose.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Poses")).result().orElse(List.of()));
+        setPoses(readPoses(tag));
         sentMapsTo.clear();
     }
 

@@ -4,11 +4,14 @@ import java.util.List;
 
 import com.simibubi.create.AllCreativeModeTabs;
 import com.simibubi.create.api.stress.BlockStressValues;
+import com.simibubi.create.content.equipment.clipboard.ClipboardValueSettingsHandler;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -17,7 +20,9 @@ import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -80,6 +85,8 @@ public class CreateZoetrope {
         modBus.addListener(CreateZoetrope::commonSetup);
         modBus.addListener(CreateZoetrope::fillCreativeTab);
         modBus.addListener(CreateZoetrope::registerPayloads);
+        NeoForge.EVENT_BUS.addListener(CreateZoetrope::copyWithClipboard);
+        NeoForge.EVENT_BUS.addListener(CreateZoetrope::pasteWithClipboard);
     }
 
     public static ResourceLocation id(String path) {
@@ -106,6 +113,31 @@ public class CreateZoetrope {
             event.accept(ZOETROPE_ITEM);
             event.accept(PROJECTION_LENS_ITEM);
         }
+    }
+
+    // Create only looks at the block that was clicked, and most slots are on an edge
+
+    private static void copyWithClipboard(PlayerInteractEvent.RightClickBlock event) {
+        BlockPos center = ZoetropeEdgeBlock.centerOfEdge(event.getLevel(), event.getPos());
+        if (center == null)
+            return;
+        var click = new PlayerInteractEvent.RightClickBlock(event.getEntity(), event.getHand(), center,
+            event.getHitVec().withPosition(center));
+        ClipboardValueSettingsHandler.rightClickToCopy(click);
+        if (click.isCanceled()) {
+            event.setCanceled(true);
+            event.setCancellationResult(click.getCancellationResult());
+        }
+    }
+
+    private static void pasteWithClipboard(PlayerInteractEvent.LeftClickBlock event) {
+        BlockPos center = ZoetropeEdgeBlock.centerOfEdge(event.getLevel(), event.getPos());
+        if (center == null)
+            return;
+        var click = new PlayerInteractEvent.LeftClickBlock(event.getEntity(), center, event.getFace(), event.getAction());
+        ClipboardValueSettingsHandler.leftClickToPaste(click);
+        if (click.isCanceled())
+            event.setCanceled(true);
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {

@@ -93,6 +93,12 @@ public class ZoetropeEdgeBlock extends Block implements IWrenchable, IProxyHover
 
     // Everything else is the centre's job
 
+    /** The centre of the zoetrope that a block is an edge of, or null. */
+    static BlockPos centerOfEdge(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(CreateZoetrope.ZOETROPE_EDGE) && hasCenter(level, pos, state) ? centerOf(pos, state) : null;
+    }
+
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos,
                                    boolean isMoving) {

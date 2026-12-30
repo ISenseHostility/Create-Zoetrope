@@ -14,6 +14,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -193,6 +196,56 @@ public class ZoetropeTests {
             helper.assertTrue(zoetrope.getFrame(0).isEmpty(), "accepted a filled " + item);
             helper.assertTrue(player.getMainHandItem() == full && full.getCount() == 1, "lost a filled " + item);
         }
+        helper.succeed();
+    }
+
+    // Clipboard
+
+    /** With real clicks, because they have to be caught before they reach the block. */
+    @GameTest(template = "empty")
+    public static void aClipboardCopiesThePosesFromEveryBlock(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        ServerPlayer player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        Vec3 beside = Vec3.atCenterOf(zoetrope.getBlockPos()).add(0, 0, 2.5);
+        player.setPos(beside.x, beside.y, beside.z);
+        ItemStack clipboard = AllBlocks.CLIPBOARD.asStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, clipboard);
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    fill(helper);
+                    BlockPos pos = zoetrope.getBlockPos().offset(x, 0, z);
+                    player.gameMode.useItemOn(player, helper.getLevel(), clipboard, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+                    assertFilled(helper, zoetrope);
+
+                    // Now something else is in there, which has to stay
+                    for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+                        zoetrope.setFrame(slot, new ItemStack(Items.APPLE));
+                        zoetrope.setPose(slot, FramePose.DEFAULT);
+                    }
+                    player.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                        Direction.UP, 320, 0);
+                    assertFootprint(helper, true);
+                    for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++) {
+                        helper.assertTrue(zoetrope.getPose(slot).equals(samplePose(slot)),
+                            "did not paste the pose of slot " + slot + " at " + x + ", " + z);
+                        helper.assertTrue(zoetrope.getFrame(slot).is(Items.APPLE), "changed the item in slot " + slot);
+                    }
+                }
+            }
+        }).thenSucceed();
+    }
+
+    /** The clipboard also keeps the settings of other blocks. */
+    @GameTest(template = "empty")
+    public static void aClipboardWithoutPosesChangesNothing(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        fill(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.assertTrue(!zoetrope.readFromClipboard(helper.getLevel().registryAccess(), new CompoundTag(), player,
+            Direction.UP, false), "pasted poses that were never copied");
+        assertFilled(helper, zoetrope);
         helper.succeed();
     }
 
