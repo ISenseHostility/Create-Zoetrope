@@ -39,9 +39,11 @@
 - **🎞️ Twelve frames, any item:** items, blocks, mob heads and filled maps all work as frames. Draw twelve maps, and you have your own cartoon.
 - **🔧 Pose every frame:** right-click a slot with a wrench to set its height, tilt and turn. You can do it while the drum is spinning, and see the animation change.
 - **📋 Copy a whole animation's poses:** right-click a Zoetrope with Create's Clipboard, and left-click another one to give it the same poses.
+- **📥 Fits in a factory:** hoppers and funnels fill the slots, and funnels take the frames out again.
 - **⚙️ Runs on rotation:** the speed of the shaft is the frame rate. Turn it the other way, and the animation plays backwards.
 - **💡 Redstone strobe:** without power you see a spinning blur. With it, the drum seems to stand still and the frames come to life.
 - **📽️ Projection Lens:** plays the animation on any solid wall up to 24 blocks away, from 1x1 to 16x16 blocks. Up to four lenses fit around one Zoetrope.
+- **🎵 Frame signal:** a comparator next to a lens reads which frame is showing, so lamps and note blocks can play along.
 - **📦 Keeps its frames:** break the Zoetrope, and the frames and their poses stay inside the item.
 - **🥽 At home in Create:** two Ponder scenes, goggle readouts, value panels, stress and Create's own item tooltips.
 
@@ -51,7 +53,7 @@
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/how-it-works.png" alt="Fill it with twelve items, spin it with a shaft, strobe it with redstone, project it with a lens" width="100%">
 
 1. **Place it** on top of a vertical shaft. It fills a 3x3 space, like the large water wheel.
-2. **Add frames** by right-clicking the slots with any item. An empty hand takes a frame out. The drum has to stand still for this.
+2. **Add frames** by right-clicking the slots with any item. An empty hand takes a frame out. The drum has to stand still for this. Hoppers and funnels can fill the slots too, in order.
 3. **Pose them** by right-clicking a slot with a wrench. For a bouncing ball, raise each frame a little more than the last, then bring them back down. To use the same poses again, copy them to another Zoetrope with a Clipboard.
 4. **Spin it.** Goggles show the frame rate.
 5. **Power it** with redstone anywhere along the edge to turn on the strobe.
@@ -71,6 +73,8 @@
 Right-click a side of the Zoetrope with a **Projection Lens**. It snaps to the middle of that side, turns on the strobe without any redstone, and plays the animation on the first solid wall it faces. The light passes through glass, so you can hide the machine behind a window.
 
 The value panel on top of the lens sets the size of the picture. The picture starts level with the lens and grows upwards. If nothing shows up, look at the lens with goggles on: they tell you what's missing.
+
+Put a comparator next to the lens to make other things play along. Its signal is the number of the frame in the picture, from 1 to 12, the same as in the wrench screen. On a fast drum, frames can pass quicker than redstone can follow.
 
 <a name="recipes"></a>
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/headers/recipes.png" alt="Recipes" width="100%">
@@ -126,6 +130,9 @@ Pick a smaller size on the value panel on top of the lens, or build a bigger wal
 
 **Can I copy an animation to another Zoetrope?**<br>
 Its poses, yes. Right-click the first Zoetrope with Create's Clipboard, then left-click the second one. The items aren't copied, so put your own in the slots.
+
+**Can a machine change the frames?**<br>
+Yes, while the drum stands still. Hoppers and funnels put items in the first empty slot, one in each. Funnels at the sides or on top take them out again, and the poses stay. A hopper underneath takes nothing out. Hold Shift to place a hopper or funnel against the Zoetrope, or it goes in as a frame.
 
 **Which items can't be frames?**<br>
 Only containers with something in them, like a filled shulker box or bundle. That way nobody can nest them without end. A Clipboard can't be put in by hand either, because it copies the poses instead.
