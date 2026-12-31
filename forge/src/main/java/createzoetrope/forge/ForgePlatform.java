@@ -9,11 +9,13 @@ import java.util.function.Supplier;
 import createzoetrope.CreateZoetrope;
 import createzoetrope.Platform;
 import createzoetrope.SetPosePacket;
+import createzoetrope.ZoetropeEdgeBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
@@ -46,6 +48,11 @@ public class ForgePlatform implements Platform {
         DeferredRegister<T> register = (DeferredRegister<T>) REGISTERS.computeIfAbsent(registry,
             key -> DeferredRegister.create(key.key(), CreateZoetrope.ID));
         return register.register(name, factory);
+    }
+
+    @Override
+    public ZoetropeEdgeBlock createEdge(BlockBehaviour.Properties properties) {
+        return new SlotAccess.EdgeBlock(properties);
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.simibubi.create.content.equipment.clipboard.ClipboardValueSettingsHan
 import createzoetrope.CreateZoetrope;
 import createzoetrope.ZoetropeEdgeBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
@@ -20,11 +21,13 @@ public class ZoetropeForge {
     public ZoetropeForge() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         CreateZoetrope.register();
+        SlotAccess.register();
         ForgePlatform.init(modBus);
         modBus.addListener(ZoetropeForge::commonSetup);
         modBus.addListener(ZoetropeForge::fillCreativeTab);
         MinecraftForge.EVENT_BUS.addListener(ZoetropeForge::copyWithClipboard);
         MinecraftForge.EVENT_BUS.addListener(ZoetropeForge::pasteWithClipboard);
+        MinecraftForge.EVENT_BUS.addGenericListener(BlockEntity.class, SlotAccess::attach);
         if (FMLEnvironment.dist == Dist.CLIENT)
             ZoetropeForgeClient.init(modBus);
     }

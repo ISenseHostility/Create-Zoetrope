@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.WorldlyContainerHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -27,7 +29,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** One of the eight invisible blocks around a {@link ZoetropeBlock}, passing interactions on to it. */
-public class ZoetropeEdgeBlock extends Block implements IWrenchable, IProxyHoveringInformation {
+public class ZoetropeEdgeBlock extends Block implements IWrenchable, IProxyHoveringInformation, WorldlyContainerHolder {
     /** Position within the 3x3 footprint; 1 is the middle. */
     public static final IntegerProperty X = IntegerProperty.create("x", 0, 2);
     public static final IntegerProperty Z = IntegerProperty.create("z", 0, 2);
@@ -107,6 +109,11 @@ public class ZoetropeEdgeBlock extends Block implements IWrenchable, IProxyHover
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                  BlockHitResult hit) {
         return ZoetropeBlock.useFrame(level, centerOf(pos, state), player, hand, hit);
+    }
+
+    @Override
+    public WorldlyContainer getContainer(BlockState state, LevelAccessor level, BlockPos pos) {
+        return FrameContainer.at((Level) level, centerOf(pos, state));
     }
 
     @Override

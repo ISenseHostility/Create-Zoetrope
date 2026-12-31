@@ -70,6 +70,17 @@ public class ProjectionLensBlock extends HorizontalDirectionalBlock implements I
     }
 
     @Override
+    public boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    /** The number of the frame in the picture, or 0 without a zoetrope. */
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof ProjectionLensBlockEntity lens ? lens.getFrameNumber() : 0;
+    }
+
+    @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return state.getValue(FACING).getAxis() == Direction.Axis.Z ? ALONG_Z : ALONG_X;
     }

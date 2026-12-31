@@ -29,6 +29,8 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
     private ScrollValueBehaviour size;
     /** How many blocks away the wall is, or 0 when there is none in range. Only kept up to date on the client. */
     private int wallDistance;
+    /** The last one that comparators were told about. */
+    private int frameNumber = -1;
 
     public ProjectionLensBlockEntity(BlockPos pos, BlockState state) {
         super(CreateZoetrope.PROJECTION_LENS_BE.get(), pos, state);
@@ -65,6 +67,25 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
         return level != null
             && level.getBlockEntity(ProjectionLensBlock.zoetropeBehind(worldPosition, getFacing())) instanceof ZoetropeBlockEntity zoetrope
             ? zoetrope : null;
+    }
+
+    /** Which frame is in the picture, from 1 to 12 as in the wrench screen, or 0 if there is no zoetrope. */
+    int getFrameNumber() {
+        ZoetropeBlockEntity zoetrope = getZoetrope();
+        return zoetrope == null ? 0
+            : 1 + FrameLayout.slotFacing(getFacing(), FrameLayout.drumAngle(level.getGameTime(), zoetrope.getSpeed(), true));
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level.isClientSide)
+            return;
+        int now = getFrameNumber();
+        if (now == frameNumber)
+            return;
+        frameNumber = now;
+        level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
     }
 
     @Override

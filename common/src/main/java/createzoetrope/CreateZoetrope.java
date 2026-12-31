@@ -34,7 +34,7 @@ public final class CreateZoetrope {
             .lightLevel(state -> state.getValue(ZoetropeBlock.POWERED) ? 12 : 0)));
 
     public static final Supplier<ZoetropeEdgeBlock> ZOETROPE_EDGE = Platform.INSTANCE.register(BuiltInRegistries.BLOCK,
-        "zoetrope_edge", () -> new ZoetropeEdgeBlock(properties().noLootTable()));
+        "zoetrope_edge", () -> Platform.INSTANCE.createEdge(properties().noLootTable()));
 
     public static final Supplier<ZoetropeItem> ZOETROPE_ITEM = Platform.INSTANCE.register(BuiltInRegistries.ITEM,
         "zoetrope", () -> new ZoetropeItem(ZOETROPE.get(), new Item.Properties()));
