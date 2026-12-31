@@ -14,12 +14,15 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.WorldlyContainerHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -39,7 +42,7 @@ import net.neoforged.neoforge.common.Tags;
  * three blocks wide, so the eight blocks around it are filled with {@link ZoetropeEdgeBlock}s that
  * pass everything on to here.
  */
-public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEntity> {
+public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEntity>, WorldlyContainerHolder {
     /** Whether the strobe is on. */
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
@@ -170,6 +173,11 @@ public class ZoetropeBlock extends KineticBlock implements IBE<ZoetropeBlockEnti
         if (!(level.getBlockEntity(center) instanceof ZoetropeBlockEntity zoetrope))
             return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         return zoetrope.useFrame(held, player, hand, FrameLayout.slotAt(center, hit.getLocation()));
+    }
+
+    @Override
+    public WorldlyContainer getContainer(BlockState state, LevelAccessor level, BlockPos pos) {
+        return FrameContainer.at((Level) level, pos);
     }
 
     @Override

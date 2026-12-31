@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.WorldlyContainerHolder;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -20,9 +21,12 @@ import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -85,6 +89,7 @@ public class CreateZoetrope {
         modBus.addListener(CreateZoetrope::commonSetup);
         modBus.addListener(CreateZoetrope::fillCreativeTab);
         modBus.addListener(CreateZoetrope::registerPayloads);
+        modBus.addListener(CreateZoetrope::registerCapabilities);
         NeoForge.EVENT_BUS.addListener(CreateZoetrope::copyWithClipboard);
         NeoForge.EVENT_BUS.addListener(CreateZoetrope::pasteWithClipboard);
     }
@@ -113,6 +118,13 @@ public class CreateZoetrope {
             event.accept(ZOETROPE_ITEM);
             event.accept(PROJECTION_LENS_ITEM);
         }
+    }
+
+    /** Vanilla's hoppers find the slots by themselves, but funnels need this. */
+    private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, blockEntity, side) ->
+                new SidedInvWrapper(((WorldlyContainerHolder) state.getBlock()).getContainer(state, level, pos), side),
+            ZOETROPE.get(), ZOETROPE_EDGE.get());
     }
 
     // Create only looks at the block that was clicked, and most slots are on an edge

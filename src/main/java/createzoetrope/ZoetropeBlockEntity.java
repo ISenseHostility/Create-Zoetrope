@@ -51,6 +51,9 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     private final FramePose[] poses = new FramePose[SLOTS];
     /** Players who already have the images of any maps in here. */
     private final Set<UUID> sentMapsTo = new HashSet<>();
+    /** Whether a machine changed a frame since the last tick. */
+    private boolean framesChanged;
+    private FrameContainer container;
 
     public ZoetropeBlockEntity(BlockPos pos, BlockState state) {
         super(CreateZoetrope.ZOETROPE_BE.get(), pos, state);
@@ -71,11 +74,12 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
 
     /** Whether there is anything here worth keeping: items, or poses someone spent time on. */
     public boolean hasFrames() {
-        return hasItems() || hasPoses();
+        return countFrames() > 0 || hasPoses();
     }
 
-    private boolean hasItems() {
-        return frames.stream().anyMatch(stack -> !stack.isEmpty());
+    /** How many of the slots have an item in them. */
+    public int countFrames() {
+        return (int) frames.stream().filter(stack -> !stack.isEmpty()).count();
     }
 
     private boolean hasPoses() {
@@ -88,6 +92,24 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
         frames.set(slot, stack);
         sentMapsTo.clear();
         notifyUpdate();
+    }
+
+    /** Machines can change many frames at once, or try one out and put it back, so the players only hear of it on the next tick. */
+    void setFrameByMachine(int slot, ItemStack stack) {
+        frames.set(slot, stack);
+        framesChanged();
+    }
+
+    /** The slots, for machines. */
+    FrameContainer getContainer() {
+        if (container == null)
+            container = new FrameContainer(level, worldPosition);
+        return container;
+    }
+
+    void framesChanged() {
+        framesChanged = true;
+        setChanged();
     }
 
     public void setPose(int slot, FramePose pose) {
@@ -128,7 +150,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     }
 
     /** Filled containers are refused, so zoetropes can't be nested inside each other without limit. */
-    private static boolean hasContents(ItemStack stack) {
+    static boolean hasContents(ItemStack stack) {
         return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
                 .nonEmptyStream().findAny().isPresent()
             || !stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).isEmpty();
@@ -174,6 +196,11 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     @Override
     public void tick() {
         super.tick();
+        if (framesChanged) {
+            framesChanged = false;
+            sentMapsTo.clear();
+            notifyUpdate();
+        }
         if (level instanceof ServerLevel serverLevel && serverLevel.getGameTime() % MAP_SYNC_INTERVAL == 0)
             sendMaps(serverLevel);
     }
@@ -241,7 +268,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         // Left out when there is nothing to keep, so that emptied zoetropes stack with new ones
-        if (hasItems())
+        if (countFrames() > 0)
             components.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(frames));
         if (hasPoses())
             components.set(CreateZoetrope.POSES.get(), new ArrayList<>(Arrays.asList(poses)));
@@ -265,9 +292,8 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
 
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
-        long filled = frames.stream().filter(stack -> !stack.isEmpty()).count();
         CreateLang.builder().add(Component.translatable("createzoetrope.goggles.header")).forGoggles(tooltip);
-        CreateLang.builder().add(Component.translatable("createzoetrope.goggles.frames", filled, SLOTS))
+        CreateLang.builder().add(Component.translatable("createzoetrope.goggles.frames", countFrames(), SLOTS))
             .style(ChatFormatting.GRAY).forGoggles(tooltip, 1);
         CreateLang.builder().add(Component.translatable("createzoetrope.goggles.rate",
                 String.format("%.1f", FrameLayout.framesPerSecond(getSpeed()))))

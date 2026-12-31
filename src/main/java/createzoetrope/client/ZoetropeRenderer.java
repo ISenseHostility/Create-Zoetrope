@@ -15,7 +15,6 @@ import createzoetrope.CreateZoetrope;
 import createzoetrope.FrameLayout;
 import createzoetrope.ZoetropeBlockEntity;
 import dev.engine_room.flywheel.lib.model.baked.PartialModel;
-import net.createmod.catnip.animation.AnimationTickHolder;
 import net.createmod.catnip.render.CachedBuffers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -54,7 +53,7 @@ public class ZoetropeRenderer extends SafeBlockEntityRenderer<ZoetropeBlockEntit
     }
 
     static double drumAngle(ZoetropeBlockEntity zoetrope, boolean strobe) {
-        return FrameLayout.drumAngle(AnimationTickHolder.getRenderTime(zoetrope.getLevel()), zoetrope.getSpeed(), strobe);
+        return FrameLayout.drumAngle(DrumClock.time(zoetrope.getLevel()), zoetrope.getSpeed(), strobe);
     }
 
     @Override
