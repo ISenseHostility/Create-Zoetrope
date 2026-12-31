@@ -1,6 +1,7 @@
 **In multiplayer, update the server and the players together.**
 
-- Copy the poses of all twelve frames at once: right-click a Zoetrope with Create's Clipboard, then left-click another one to paste them. It works while the drum is spinning, and the items in the slots stay where they are.
-- Because of that, a Clipboard can't be put in a slot by hand anymore. One that is already in there stays.
-- A Zoetrope now shows cracks while you break it, whichever part of it you hit.
-- The Ponder scene and the item's description explain the Clipboard.
+- Hoppers and funnels can now put items in the slots of a Zoetrope. They fill the first empty slot, with one item in each, while the drum stands still.
+- Funnels can take the items out again, at the sides or on top. The poses stay. A hopper under the Zoetrope doesn't take anything out.
+- A comparator next to a Projection Lens reads which frame is in the picture, as a signal from 1 to 12, so lamps and note blocks can play along with your animation.
+- Everyone on a server now sees the same frame at the same time.
+- The items' descriptions explain hoppers, funnels and comparators.
