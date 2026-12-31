@@ -318,6 +318,7 @@ class Server:
         threading.Thread(target=self.read, args=(self.process,), daemon=True).start()
         self.wait(r"Done \(", START_PATIENCE)
         self.send("forceload add 0 0 63 63")
+        self.send("scoreboard objectives add answers dummy")
 
     def read(self, process):
         for line in process.stdout:
@@ -352,8 +353,10 @@ class Server:
         token = f"answer-{self.count}"
         with self.changed:
             start = len(self.lines)
-        self.send(f"execute if {condition} run say {token}-yes")
-        self.send(f"execute unless {condition} run say {token}-no")
+        # Asked only once, or it could change between two questions, and neither would be answered
+        self.send(f"execute store success score true answers if {condition}")
+        self.send(f"execute if score true answers matches 1 run say {token}-yes")
+        self.send(f"execute if score true answers matches 0 run say {token}-no")
         answer = self.wait(rf"{token}-(yes|no)$|<--\[HERE\]", start=start)
         if "[HERE]" in answer:
             raise RuntimeError(f"the server does not understand {condition}: {answer}")
@@ -526,6 +529,18 @@ def check_old_world(server):
                  f"data block 8 {Y + 1} 6 {{ScrollValue:9}}", f"block 8 {Y + 1} 8 createzoetrope:zoetrope[powered=true]")
     check_item(server, "... and a filled Zoetrope in a chest,", f"block 14 {Y} 8", "Items[{Slot:5b}]")
     server.check("... and lenses in a chest", f"data block 14 {Y} 8 Items[{{Slot:7b,id:\"createzoetrope:projection_lens\"}}]")
+    # Its empty slot is the only one with room
+    server.send(f"setblock 8 {Y} 8 minecraft:air")
+    throw_into_funnel(server, 9, 9, "minecraft:bread")
+    server.check("... which a funnel can fill once it stands still", f"data block 8 {Y + 1} 8 {{Items:[{{Slot:7b,id:\"minecraft:bread\"}}]}}",
+                 *zoetrope_has_frames(server.target, 8, 8)[:-1])
+
+
+def throw_into_funnel(server, x, z, item):
+    """Puts a funnel on top of an edge, and drops an item in it."""
+    server.send(f"setblock {x} {Y + 2} {z} create:andesite_funnel[facing=up,extracting=false]")
+    count = "count:1" if server.target.modern else "Count:1b"
+    server.send(f"summon minecraft:item {x}.5 {Y + 3} {z}.5 {{Item:{{id:\"{item}\",{count}}}}}")
 
 
 def check_new_blocks(server):
@@ -550,12 +565,57 @@ def check_new_blocks(server):
     server.check("... and is there before the restart", on, f"data block 26 {Y + 1} 8 {{ScrollValue:12}}")
 
 
+def check_machines(server):
+    """Hoppers, funnels and comparators, on a Zoetrope that stands still."""
+    count = "count:{}" if server.target.modern else "Count:{}b"
+    full = ('components:{"minecraft:container":[{slot:0,item:{id:"minecraft:dirt",count:1}}]}' if server.target.modern
+            else 'tag:{BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:dirt",Count:1b}]}}')
+    server.send(f"setblock 40 {Y + 1} 8 createzoetrope:zoetrope")
+    check_footprint(server, "a Zoetrope without a motor", 40, 8)
+    server.send(f"setblock 40 {Y + 2} 8 minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:\"minecraft:shulker_box\",{count.format(1)},{full}}},"
+                f"{{Slot:1b,id:\"minecraft:apple\",{count.format(14)}}}]}}")
+    slots = f"data block 40 {Y + 1} 8 Items"
+    server.check("a hopper fills all twelve slots", f"{slots}[{SLOTS - 1}]",
+                 *(f"data block 40 {Y + 1} 8 {{Items:[{{Slot:{slot}b,id:\"minecraft:apple\",{count.format(1)}}}]}}" for slot in range(SLOTS)))
+    time.sleep(2)
+    server.check("... with one item each, and not with a filled shulker box",
+                 f"data block 40 {Y + 2} 8 {{Items:[{{Slot:1b,{count.format(2)}}}]}}", f"data block 40 {Y + 2} 8 Items[{{Slot:0b}}]")
+    server.send(f"setblock 40 {Y + 2} 8 minecraft:air")
+    # A funnel waits until its last item is gone, so something has to catch them
+    server.send(f"setblock 38 {Y} 9 minecraft:hopper")
+    server.send(f"setblock 38 {Y + 1} 9 create:andesite_funnel[facing=west,extracting=true]")
+    server.check("a funnel at the side takes them all out", f"data block 38 {Y} 9 {{Items:[{{Slot:0b,id:\"minecraft:apple\",{count.format(SLOTS)}}}]}}")
+    server.record("... and leaves nothing behind", not server.true(f"{slots}[0]"))
+    server.send(f"setblock 38 {Y + 1} 9 minecraft:air")
+    throw_into_funnel(server, 41, 9, "minecraft:bread")
+    server.check("a funnel on top puts one in", f"data block 40 {Y + 1} 8 {{Items:[{{Slot:0b,id:\"minecraft:bread\"}}]}}")
+
+    # The third slot counting back from the south side, which is the first one
+    server.send(f"setblock 42 {Y} 7 minecraft:stone")
+    # The comparator first: one that a command places only looks at the lens once its frame changes
+    server.send(f"setblock 42 {Y + 1} 7 minecraft:comparator[facing=south]")
+    server.send(f"setblock 42 {Y + 1} 8 createzoetrope:projection_lens[facing=east]")
+    server.check("a comparator reads the frame at a lens", f"data block 42 {Y + 1} 7 {{OutputSignal:10}}")
+
+    server.send(f"setblock 26 {Y} 7 minecraft:stone")
+    server.send(f"setblock 26 {Y + 1} 7 minecraft:comparator[facing=south]")
+    seen, deadline = set(), time.monotonic() + PATIENCE
+    while len(seen) < SLOTS and time.monotonic() < deadline:
+        signal = server.data(f"block 26 {Y + 1} 7 OutputSignal")
+        if signal not in (None, "0"):  # from before it was connected
+            seen.add(signal)
+    server.record("... and every frame that passes one that turns", seen == {str(slot + 1) for slot in range(SLOTS)}, str(seen))
+
+
 def check_after_restart(server):
     check_footprint(server, "the Zoetrope is still there after a restart", 24, 8)
     server.check("... with every frame", *zoetrope_has_frames(server.target, 24, 8))
     server.check_poses("... and every pose", f"block 24 {Y + 1} 8 Poses")
     server.check("... and the size of the picture", f"data block 26 {Y + 1} 8 {{ScrollValue:12}}",
                  f"block 24 {Y + 1} 8 createzoetrope:zoetrope[powered=true]")
+
+    server.check("... and what machines put in, and the signal",
+                 f"data block 40 {Y + 1} 8 {{Items:[{{Slot:0b,id:\"minecraft:bread\"}}]}}", f"data block 42 {Y + 1} 7 {{OutputSignal:10}}")
 
     near = f"@e[type=item,x=24,y={Y + 1},z=8,distance=..8"
     # From an edge, as its other blocks have to follow
@@ -592,6 +652,7 @@ def run(target, port):
         if old:
             check_old_world(server)
         check_new_blocks(server)
+        check_machines(server)
         server.stop()
         server.start([jar, *others], "after a restart")
         check_after_restart(server)

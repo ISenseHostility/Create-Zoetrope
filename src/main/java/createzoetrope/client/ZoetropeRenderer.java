@@ -5,7 +5,6 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.zurrtum.create.client.AllPartialModels;
-import com.zurrtum.create.client.catnip.animation.AnimationTickHolder;
 import com.zurrtum.create.client.catnip.render.CachedBuffers;
 import com.zurrtum.create.client.catnip.render.SuperByteBuffer;
 import com.zurrtum.create.client.catnip.render.SuperByteBufferRenderState;
@@ -56,7 +55,7 @@ public class ZoetropeRenderer implements BlockEntityRenderer<ZoetropeBlockEntity
     }
 
     static double drumAngle(ZoetropeBlockEntity zoetrope, boolean strobe) {
-        return FrameLayout.drumAngle(AnimationTickHolder.getRenderTime(zoetrope.getLevel()), zoetrope.getSpeed(), strobe);
+        return FrameLayout.drumAngle(DrumClock.time(zoetrope.getLevel()), zoetrope.getSpeed(), strobe);
     }
 
     @Override

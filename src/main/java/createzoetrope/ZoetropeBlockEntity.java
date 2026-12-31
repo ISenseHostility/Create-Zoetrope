@@ -12,6 +12,8 @@ import java.util.UUID;
 import com.zurrtum.create.content.equipment.clipboard.ClipboardCloneable;
 import com.zurrtum.create.content.kinetics.base.KineticBlockEntity;
 
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,6 +53,9 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     private final FramePose[] poses = new FramePose[SLOTS];
     /** Players who already have the images of any maps in here. */
     private final Set<UUID> sentMapsTo = new HashSet<>();
+    /** Whether a machine changed a frame since the last tick. */
+    private boolean framesChanged;
+    private @Nullable FrameContainer container;
 
     public ZoetropeBlockEntity(BlockPos pos, BlockState state) {
         super(CreateZoetrope.ZOETROPE_BE, pos, state);
@@ -89,6 +94,24 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
         frames.set(slot, stack);
         sentMapsTo.clear();
         notifyUpdate();
+    }
+
+    /** Machines can change many frames at once, or try one out and put it back, so the players only hear of it on the next tick. */
+    void setFrameByMachine(int slot, ItemStack stack) {
+        frames.set(slot, stack);
+        framesChanged();
+    }
+
+    /** The slots, for machines. */
+    FrameContainer getContainer() {
+        if (container == null)
+            container = new FrameContainer(level, worldPosition);
+        return container;
+    }
+
+    void framesChanged() {
+        framesChanged = true;
+        setChanged();
     }
 
     public void setPose(int slot, FramePose pose) {
@@ -134,7 +157,7 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     }
 
     /** Filled containers are refused, so zoetropes can't be nested inside each other without limit. */
-    private static boolean hasContents(ItemStack stack) {
+    static boolean hasContents(ItemStack stack) {
         return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
                 .nonEmptyItems().iterator().hasNext()
             || !stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).isEmpty();
@@ -180,6 +203,11 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     @Override
     public void tick() {
         super.tick();
+        if (framesChanged) {
+            framesChanged = false;
+            sentMapsTo.clear();
+            notifyUpdate();
+        }
         if (level instanceof ServerLevel serverLevel && serverLevel.getGameTime() % MAP_SYNC_INTERVAL == 0)
             sendMaps(serverLevel);
     }

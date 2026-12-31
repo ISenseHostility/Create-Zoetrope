@@ -2,14 +2,20 @@ package createzoetrope;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.zurrtum.create.AllBlocks;
 import com.zurrtum.create.AllItems;
 import com.zurrtum.create.content.kinetics.motor.CreativeMotorBlock;
+import com.zurrtum.create.content.logistics.funnel.FunnelBlock;
 
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -40,7 +46,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -316,6 +326,168 @@ public class ZoetropeTests {
         helper.succeed();
     }
 
+    // Machines
+
+    @GameTest(structure = STRUCTURE, maxTicks = 200)
+    public void aHopperFillsTheSlotsInOrder(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        ItemStack full = new ItemStack(Items.SHULKER_BOX);
+        full.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIRT))));
+        helper.startSequence().thenIdle(2)
+            .thenExecute(() -> {
+                zoetrope.setFrame(1, new ItemStack(Items.EGG));
+                hopper(helper, CENTER.offset(2, 0, 1), Direction.WEST, new ItemStack(Items.APPLE), full, new ItemStack(Items.STICK, 2));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.countFrames() == 4, "expected 4 frames, got " + zoetrope.countFrames()))
+            .thenExecuteAfter(20, () -> {
+                List<Item> expected = List.of(Items.APPLE, Items.EGG, Items.STICK, Items.STICK, Items.AIR);
+                for (int slot = 0; slot < expected.size(); slot++)
+                    helper.assertTrue(zoetrope.getFrame(slot).is(expected.get(slot)) && zoetrope.getFrame(slot).getCount() <= 1,
+                        "slot " + slot + " has " + zoetrope.getFrame(slot));
+                HopperBlockEntity hopper = helper.getBlockEntity(CENTER.offset(2, 0, 1), HopperBlockEntity.class);
+                helper.assertTrue(ItemStack.matches(hopper.getItem(1), full), "the filled shulker box is gone");
+                helper.assertTrue(hopper.countItem(Items.APPLE) + hopper.countItem(Items.STICK) == 0, "an item was copied");
+            })
+            .thenSucceed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 200)
+    public void aHopperWaitsUntilTheDrumStandsStill(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        motor(helper);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.getSpeed() != 0, "it does not turn"))
+            .thenExecute(() -> hopper(helper, CENTER.above(), Direction.DOWN, new ItemStack(Items.APPLE)))
+            .thenExecuteAfter(40, () -> helper.assertTrue(!zoetrope.hasFrames(), "a frame was put in while spinning"))
+            .thenExecute(() -> helper.setBlock(CENTER.below(), Blocks.AIR))
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.getFrame(0).is(Items.APPLE), "the apple did not go in"))
+            .thenSucceed();
+    }
+
+    /** One that was there before hoppers worked at all must not take an animation apart. */
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void aHopperUnderTheRimTakesNothing(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        fill(helper);
+        hopper(helper, CENTER.offset(1, -1, 1), Direction.DOWN);
+        hopper(helper, CENTER.offset(1, -1, 0), Direction.DOWN);
+        helper.startSequence().thenExecuteAfter(40, () -> assertFilled(helper, zoetrope)).thenSucceed();
+    }
+
+    /** Create's funnels do this through whatever the loader has for moving items. */
+    @GameTest(structure = STRUCTURE, maxTicks = 300)
+    public void funnelsPutFramesInAndTakeThemOut(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        BlockPos in = CENTER.offset(1, 1, 1);
+        BlockPos out = CENTER.offset(-2, 0, 1);
+        helper.startSequence().thenIdle(2)
+            .thenExecute(() -> {
+                helper.setBlock(in, funnel(Direction.UP, false));
+                zoetrope.setPose(0, samplePose(3));
+            })
+            .thenExecuteAfter(10, () -> {
+                Vec3 at = helper.absoluteVec(Vec3.atCenterOf(in));
+                ItemEntity thrown = new ItemEntity(helper.getLevel(), at.x, at.y + 0.5, at.z, new ItemStack(Items.APPLE, 3), 0, 0, 0);
+                helper.getLevel().addFreshEntity(thrown);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.countFrames() == 3, "expected 3 frames, got " + zoetrope.countFrames()))
+            .thenExecute(() -> {
+                helper.assertTrue(zoetrope.getFrame(0).getCount() == 1, "more than one item in a slot");
+                helper.setBlock(in, Blocks.AIR);
+                helper.setBlock(out, funnel(Direction.WEST, true));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.countFrames() == 0, "still has " + zoetrope.countFrames() + " frames"))
+            .thenExecute(() -> {
+                int apples = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(CENTER)).inflate(4))
+                    .stream().filter(item -> item.getItem().is(Items.APPLE)).mapToInt(item -> item.getItem().getCount()).sum();
+                helper.assertTrue(apples == 3, "put in 3 apples, and got " + apples + " back");
+                helper.assertTrue(zoetrope.getPose(0).equals(samplePose(3)), "the pose left with the item");
+            })
+            .thenSucceed();
+    }
+
+    /** Create Fly doesn't use it, but other mods find their way to the slots through Fabric's own lookup. */
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void otherModsFindTheSlots(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        helper.startSequence().thenExecuteAfter(2, () -> {
+            for (BlockPos pos : List.of(CENTER, CENTER.offset(1, 0, 1))) {
+                Storage<ItemVariant> slots = ItemStorage.SIDED.find(helper.getLevel(), helper.absolutePos(pos), Direction.UP);
+                helper.assertTrue(slots != null, "found no slots at " + pos);
+                int before = zoetrope.countFrames();
+                try (Transaction transaction = Transaction.openOuter()) {
+                    helper.assertTrue(slots.insert(ItemVariant.of(Items.APPLE), 2, transaction) == 2, "refused two apples");
+                }
+                helper.assertTrue(zoetrope.countFrames() == before, "kept what was only tried out");
+                try (Transaction transaction = Transaction.openOuter()) {
+                    slots.insert(ItemVariant.of(Items.APPLE), 2, transaction);
+                    transaction.commit();
+                }
+                helper.assertTrue(zoetrope.countFrames() == before + 2, "did not put in two apples");
+            }
+        }).thenSucceed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void aFunnelOnTopTakesAFrameOut(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        helper.startSequence().thenIdle(2)
+            .thenExecute(() -> {
+                zoetrope.setFrame(5, new ItemStack(Items.APPLE));
+                helper.setBlock(CENTER.above(), funnel(Direction.UP, true));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.countFrames() == 0, "the frame is still in there"))
+            .thenSucceed();
+    }
+
+    /** Funnels and the like remember what they are attached to. */
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void aBrokenZoetropeTakesNoMoreItems(GameTestHelper helper) {
+        place(helper);
+        FrameContainer slots = new FrameContainer(helper.getLevel(), helper.absolutePos(CENTER));
+        helper.assertTrue(slots.canPlaceItem(0, new ItemStack(Items.APPLE)), "refused an apple");
+        helper.setBlock(CENTER, Blocks.AIR);
+        helper.assertTrue(!slots.canPlaceItem(0, new ItemStack(Items.APPLE)), "took an apple after it was gone");
+        helper.assertTrue(slots.isEmpty() && slots.getItem(0).isEmpty(), "still has frames");
+        helper.succeed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 200)
+    public void aComparatorReadsWhichFrameALensShows(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        BlockPos lens = CENTER.east(2);
+        BlockPos comparator = lens.north();
+        List<Integer> signals = new ArrayList<>();
+        helper.setBlock(comparator.below(), Blocks.STONE);
+        helper.startSequence().thenIdle(2)
+            .thenExecute(() -> {
+                helper.setBlock(lens, CreateZoetrope.PROJECTION_LENS.defaultBlockState().setValue(ProjectionLensBlock.FACING, Direction.EAST));
+                helper.setBlock(comparator, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.SOUTH));
+            })
+            .thenWaitUntil(() -> {
+                int expected = 1 + FrameLayout.slotFacing(Direction.EAST, 0);
+                helper.assertTrue(signal(helper, comparator) == expected, "expected " + expected + " while it stands still, got "
+                    + signal(helper, comparator));
+            })
+            .thenExecute(() -> motor(helper))
+            .thenWaitUntil(() -> helper.assertTrue(zoetrope.getSpeed() == 16, "it does not turn"))
+            .thenIdle(10)
+            // 6.25 ticks for each frame, so this sees more than a whole turn
+            .thenExecuteFor(90, () -> {
+                int signal = signal(helper, comparator);
+                if (signals.isEmpty() || signals.getLast() != signal)
+                    signals.add(signal);
+            })
+            .thenExecute(() -> {
+                helper.assertTrue(signals.size() >= 13, "expected a whole turn, got " + signals);
+                for (int i = 1; i < signals.size(); i++)
+                    helper.assertTrue(signals.get(i) == signals.get(i - 1) % ZoetropeBlockEntity.SLOTS + 1, "not in order: " + signals);
+                helper.setBlock(CENTER, Blocks.AIR);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(signal(helper, comparator) == 0, "still a signal without a zoetrope"))
+            .thenSucceed();
+    }
+
     // Projection
 
     @GameTest(structure = STRUCTURE, maxTicks = 100)
@@ -420,6 +592,26 @@ public class ZoetropeTests {
     private static ZoetropeBlockEntity place(GameTestHelper helper) {
         helper.setBlock(CENTER, CreateZoetrope.ZOETROPE);
         return helper.getBlockEntity(CENTER, ZoetropeBlockEntity.class);
+    }
+
+    private static void motor(GameTestHelper helper) {
+        helper.setBlock(CENTER.below(), AllBlocks.CREATIVE_MOTOR.defaultBlockState().setValue(CreativeMotorBlock.FACING, Direction.UP));
+    }
+
+    private static void hopper(GameTestHelper helper, BlockPos pos, Direction facing, ItemStack... items) {
+        helper.setBlock(pos, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, facing));
+        HopperBlockEntity hopper = helper.getBlockEntity(pos, HopperBlockEntity.class);
+        for (int slot = 0; slot < items.length; slot++)
+            hopper.setItem(slot, items[slot].copy());
+    }
+
+    private static BlockState funnel(Direction facing, boolean extracting) {
+        return AllBlocks.ANDESITE_FUNNEL.defaultBlockState().setValue(FunnelBlock.FACING, facing)
+            .setValue(FunnelBlock.EXTRACTING, extracting);
+    }
+
+    private static int signal(GameTestHelper helper, BlockPos comparator) {
+        return helper.getBlockEntity(comparator, ComparatorBlockEntity.class).getOutputSignal();
     }
 
     private static ItemStack sampleFrame(int slot) {

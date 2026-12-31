@@ -1,6 +1,7 @@
 package createzoetrope.clienttest;
 
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -99,6 +102,7 @@ public final class ClientTest implements Runnable {
         breakAndPlace();
         clipboard();
         drums();
+        machines();
         projections();
         goggles();
         tooltipsAndPonder();
@@ -267,6 +271,60 @@ public final class ClientTest implements Runnable {
         check("the strobe is on", () -> drum(strobing) != null && drum(strobing).isStrobing() && Math.abs(drum(strobing).getSpeed()) == 5);
         // One frame a second
         series("drum-strobe", 4, 1);
+    }
+
+    /** What a player sees of a hopper that fills a Zoetrope, and of the frame that a comparator reads from a lens. */
+    private void machines() throws Exception {
+        BlockPos pos = new BlockPos(-20, DRUM, 0);
+        machine(-20, 0, 0, "[]");
+        lookAtDrum(-20, 0);
+        until("an empty Zoetrope", () -> drum(pos) != null);
+        command("fill -24 -60 3 -16 -60 6 minecraft:stone");
+        hold("minecraft:hopper");
+        aim(new double[] {-19.5, GROUND + 1, 3.7}, new Vec3(-19.5, DRUM + 0.87, 1.6));
+        xdotool("keydown", "shift");
+        until("the player to sneak", () -> mc.player.isShiftKeyDown());
+        click(RIGHT);
+        xdotool("keyup", "shift");
+        // Sneaking lowers the eyes, so this is the outside of the rim
+        BlockPos hopper = pos.offset(0, 0, 2);
+        check("a hopper is placed against the rim with Shift", () -> blockName(hopper).equals("minecraft:hopper")
+            && frame(pos, 0).equals("minecraft:air"));
+        String items = "[" + item(0, "apple") + "," + item(1, "filled_map") + "," + item(2, "stone") + "]";
+        command("data merge block -20 " + DRUM + " 2 {Items:" + items + "}");
+        check("a hopper fills the slots in order", () -> frame(pos, 0).equals("minecraft:apple")
+            && frame(pos, 1).equals("minecraft:filled_map") && frame(pos, 2).equals("minecraft:stone"));
+        // The comparator first: one that a command places only looks at the lens once its frame changes
+        command("setblock -18 " + GROUND + " 1 minecraft:stone");
+        command("setblock -18 " + DRUM + " 1 minecraft:comparator[facing=north]");
+        command("setblock -18 " + DRUM + " 0 createzoetrope:projection_lens[facing=east]");
+        check("a comparator beside a lens lights up", () -> mc.level.getBlockState(new BlockPos(-18, DRUM, 1))
+            .getOptionalValue(BlockStateProperties.POWERED).orElse(false));
+        aim(new double[] {-17, GROUND + 1, 4.5}, new Vec3(-18.5, DRUM + 0.3, 0.5));
+        sleep(1500);
+        shot("filled-by-hopper-with-comparator");
+
+        ZoetropeBlockEntity strobing = (ZoetropeBlockEntity) server(() -> serverPlayer().level().getBlockEntity(new BlockPos(20, DRUM, 16)));
+        // In a new world, the game and the server start counting together. In any other one they don't.
+        server(() -> {
+            ServerLevelData time = (ServerLevelData) strobing.getLevel().getLevelData();
+            time.setGameTime(time.getGameTime() + 100);
+            return null;
+        });
+        // At 5 RPM the drum turns 1.5 degrees each tick, so this leaves room for a computer that lags behind a little
+        lookAtDrum(20, 16);
+        until("the strobing drum", () -> drum(new BlockPos(20, DRUM, 16)) != null);
+        Method angle = Class.forName("createzoetrope.client.ZoetropeRenderer").getDeclaredMethod("drumAngle", ZoetropeBlockEntity.class, boolean.class);
+        angle.setAccessible(true);
+        check("the drum is where the server says it is", () -> {
+            try {
+                double seen = (double) angle.invoke(null, drum(new BlockPos(20, DRUM, 16)), false);
+                double real = FrameLayout.drumAngle(strobing.getLevel().getGameTime(), strobing.getSpeed(), false);
+                return Math.abs(((seen - real) % 360 + 540) % 360 - 180) < 15;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
     }
 
     private void projections() throws Exception {
@@ -557,6 +615,10 @@ public final class ClientTest implements Runnable {
 
     private String frame(BlockPos pos, int slot) {
         return name(drum(pos).getFrame(slot));
+    }
+
+    private String blockName(BlockPos pos) {
+        return BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).toString();
     }
 
     private static String contents(ZoetropeBlockEntity zoetrope) {
