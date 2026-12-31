@@ -26,12 +26,20 @@
     }
   },
   "1.2.0": {
-    "status": "publishing",
+    "status": "published",
     "run": 52898883493,
     "commits": {
       "latest": "da38022add843107f207bd2d91b25a4f9faa69f1",
       "1.21.1": "4945c83e6cc941c03405246a866bae221302a3ef",
       "1.20.1": "563459368deb5e3c50955a576f8d725be5fb4432"
+    },
+    "files": {
+      "create-zoetrope-fabric-26.3-1.2.0.jar": 10758882,
+      "create-zoetrope-fabric-26.2-1.2.0.jar": 10758883,
+      "create-zoetrope-fabric-26.1.2-1.2.0.jar": 10758877,
+      "create-zoetrope-neoforge-1.21.1-1.2.0.jar": 10758880,
+      "create-zoetrope-forge-1.20.1-1.2.0.jar": 10758909,
+      "create-zoetrope-fabric-1.20.1-1.2.0.jar": 10758895
     }
   }
 }
