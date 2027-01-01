@@ -41,5 +41,13 @@
       "create-zoetrope-forge-1.20.1-1.2.0.jar": 10758909,
       "create-zoetrope-fabric-1.20.1-1.2.0.jar": 10758895
     }
+  },
+  "1.3.0": {
+    "status": "publishing",
+    "commits": {
+      "latest": "fe4d3f689b937629eb308f5ba66b0c2910ac412a",
+      "1.21.1": "ee673f06b197b17a73277760448df9184aa46cb7",
+      "1.20.1": "a7f28e141e705cc2d9689d8c11d0bf3f590d8b6e"
+    }
   }
 }
