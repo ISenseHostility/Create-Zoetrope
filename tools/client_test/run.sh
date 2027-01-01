@@ -4,6 +4,8 @@
 #
 #   tools/client_test/run.sh fabric-26.3          everything
 #   tools/client_test/run.sh fabric-26.3 bench    the frame rate in front of ten turning Zoetropes
+#   tools/client_test/run.sh fabric-26.3 light    only where a lens can aim, and the color of its light
+#   tools/client_test/run.sh fabric-26.3 ponder   only the tooltips and the Ponder scenes
 #
 # Names: fabric-26.3 (and the others in versions/), neoforge-1.21.1, forge-1.20.1, neoforge-1.20.1, fabric-1.20.1.
 # The last four use the worktrees ../zoetrope-1.21.1 and ../zoetrope-1.20.1, like test_jars.py. To test another copy

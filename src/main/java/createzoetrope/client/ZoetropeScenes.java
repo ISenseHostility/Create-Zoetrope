@@ -10,13 +10,19 @@ import com.zurrtum.create.client.ponder.api.scene.Selection;
 
 import createzoetrope.CreateZoetrope;
 import createzoetrope.FramePose;
+import createzoetrope.LensAim;
+import createzoetrope.ProjectionLensBlock;
 import createzoetrope.ProjectionLensBlockEntity;
 import createzoetrope.ZoetropeBlock;
 import createzoetrope.ZoetropeBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -169,6 +175,35 @@ public final class ZoetropeScenes {
             scene.idle(20);
         }
         scene.idle(30);
+
+        BlockPos glass = lens.east();
+        // By name, as the constants for colored blocks have changed in 26.2
+        Block red = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("red_stained_glass"));
+        scene.world().setBlock(glass, red.defaultBlockState(), false);
+        scene.world().showSection(util.select().position(glass), Direction.DOWN);
+        scene.idle(20);
+        scene.overlay().showText(80)
+            .text("Stained Glass right in front of the Lens gives the light its color")
+            .pointAt(util.vector().topOf(glass))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(90);
+
+        scene.world().hideSection(util.select().position(glass), Direction.UP);
+        // The block under the lens is only there for looks, and would catch the picture
+        scene.world().hideSection(util.select().position(lens.below()), Direction.SOUTH);
+        scene.idle(20);
+        scene.world().setBlock(glass, Blocks.AIR.defaultBlockState(), false);
+        scene.world().setBlock(lens.below(), Blocks.AIR.defaultBlockState(), false);
+        scene.overlay().showControls(util.vector().topOf(lens), Pointing.DOWN, 60).rightClick().withItem(new ItemStack(AllItems.WRENCH));
+        scene.idle(10);
+        scene.world().modifyBlock(lens, state -> state.setValue(ProjectionLensBlock.AIM, LensAim.DOWN), false);
+        scene.overlay().showText(90)
+            .text("Right-click a side of the Lens with a Wrench to aim it at the ceiling or the floor instead")
+            .pointAt(util.vector().topOf(lens))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
         scene.markAsFinished();
         scene.idle(60);
     }

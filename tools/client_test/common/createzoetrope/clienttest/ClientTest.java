@@ -15,6 +15,7 @@ import javax.imageio.ImageIO;
 
 import createzoetrope.FrameLayout;
 import createzoetrope.FramePose;
+import createzoetrope.LensAim;
 import createzoetrope.ProjectionLensBlockEntity;
 import createzoetrope.ZoetropeBlockEntity;
 import net.minecraft.client.Minecraft;
@@ -75,10 +76,17 @@ public final class ClientTest implements Runnable {
                 command("gamerule " + rule + " false");
             command("time set noon");
             xdotool("search", "--sync", "--onlyvisible", "--name", "Minecraft", "windowfocus");
-            if ("bench".equals(System.getenv("CLIENT_TEST_MODE")))
-                bench();
-            else
-                play();
+            switch (System.getenv("CLIENT_TEST_MODE")) {
+                case "bench" -> bench();
+                case "light" -> {
+                    drawMap();
+                    aims();
+                    coloredLight();
+                    steadyLight();
+                }
+                case "ponder" -> tooltipsAndPonder();
+                default -> play();
+            }
             print("finished");
         } catch (Throwable e) {
             print("FAILED " + e);
@@ -104,6 +112,9 @@ public final class ClientTest implements Runnable {
         drums();
         machines();
         projections();
+        aims();
+        coloredLight();
+        steadyLight();
         goggles();
         tooltipsAndPonder();
         transparency();
@@ -354,6 +365,105 @@ public final class ClientTest implements Runnable {
         series("picture-lens-behind", 4, 1);
     }
 
+    /** A wrench throws the picture on the ceiling and the floor. */
+    private void aims() throws Exception {
+        command("gamemode creative @a");
+        machine(80, 0, 5, items());
+        BlockPos pos = new BlockPos(82, DRUM, 0);
+        command("setblock 82 " + DRUM + " 0 createzoetrope:projection_lens[facing=east]{ScrollValue:6}");
+        command("fill 77 -52 -6 88 -52 6 minecraft:gray_concrete");
+        command("fill 86 -60 -6 86 -53 6 minecraft:gray_concrete");
+        hold("create:wrench");
+        double[] beside = {82.5, GROUND, 3.3};
+        Vec3 side = new Vec3(82.5, DRUM + 0.5, 0.8);
+        aim(beside, side);
+        check("a lens starts out aimed at the wall", () -> aimedAt(pos, LensAim.AHEAD, 4));
+        aim(new double[] {77, GROUND, 4.5}, new Vec3(86, DRUM + 3, 0.5));
+        sleep(1000);
+        series("aim-wall", 4, 1);
+
+        aim(beside, side);
+        click(RIGHT);
+        check("a wrench aims it at the ceiling", () -> aimedAt(pos, LensAim.UP, 7));
+        shot("aim-ceiling-lens");
+        aim(new double[] {76.5, GROUND, 0.5}, new Vec3(82.5, GROUND + 7, 0.5));
+        sleep(1000);
+        series("aim-ceiling", 4, 1);
+        check("... and the Zoetrope keeps its strobe", () -> drum(new BlockPos(80, DRUM, 0)).isStrobing());
+
+        aim(beside, side);
+        click(RIGHT);
+        check("... then at the floor", () -> aimedAt(pos, LensAim.DOWN, 2));
+        shot("aim-floor-lens");
+        click(RIGHT);
+        check("... and back at the wall", () -> aimedAt(pos, LensAim.AHEAD, 4));
+
+        // High up, to see all of it
+        command("setblock 80 -50 30 create:creative_motor[facing=up]{ScrollValue:5}");
+        command("setblock 80 -49 30 createzoetrope:zoetrope{Items:" + items() + "}");
+        command("setblock 82 -49 30 createzoetrope:projection_lens[facing=east,aim=down]{ScrollValue:12}");
+        command("fill 70 -60 20 95 -60 40 minecraft:gray_concrete");
+        command("gamemode spectator @a");
+        aim(new double[] {73, -49, 30.5}, new Vec3(82.5, -58, 30.5));
+        until("the picture on the floor", () -> aimedAt(new BlockPos(82, -49, 30), LensAim.DOWN, 11));
+        sleep(1000);
+        series("aim-floor", 4, 1);
+        command("gamemode creative @a");
+    }
+
+    private boolean aimedAt(BlockPos pos, LensAim aim, int distance) {
+        return lens(pos) != null && lens(pos).getAim() == aim && lens(pos).getWallDistance() == distance;
+    }
+
+    private void coloredLight() throws Exception {
+        String[] colors = {"red", "blue", "lime"};
+        for (int i = 0; i < colors.length; i++) {
+            int z = 60 + 8 * i;
+            machine(80, z, 5, items());
+            command("setblock 82 " + DRUM + " " + z + " createzoetrope:projection_lens[facing=east]{ScrollValue:6}");
+            command("setblock 83 " + DRUM + " " + z + " minecraft:" + colors[i] + "_stained_glass" + (i == 2 ? "_pane" : ""));
+        }
+        command("fill 90 -60 55 90 -50 81 minecraft:gray_concrete");
+        aim(new double[] {74, GROUND + 4, 68.5}, new Vec3(90, DRUM + 2, 68.5));
+        int plain = client(() -> lens(new BlockPos(82, DRUM, 0)).getLightColor());
+        check("stained glass and panes color the light", () -> {
+            int[] found = new int[colors.length];
+            for (int i = 0; i < colors.length; i++) {
+                ProjectionLensBlockEntity lens = lens(new BlockPos(82, DRUM, 60 + 8 * i));
+                found[i] = lens == null ? plain : lens.getLightColor();
+            }
+            return found[0] != plain && (found[0] >> 16 & 255) > (found[0] & 255) && found[1] != plain
+                && (found[1] & 255) > (found[1] >> 16 & 255) && found[2] != plain && (found[2] >> 8 & 255) > (found[2] & 255);
+        });
+        sleep(1000);
+        series("colored-light", 4, 1);
+        command("setblock 83 " + DRUM + " 60 minecraft:air");
+        check("... until the glass is gone", () -> lens(new BlockPos(82, DRUM, 60)).getLightColor() == plain);
+    }
+
+    /** On 1.20.1, looking up or down used to make the picture brighter or darker. */
+    private void steadyLight() throws Exception {
+        StringBuilder stones = new StringBuilder("[");
+        for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++)
+            stones.append(slot == 0 ? "" : ",").append(item(slot, "stone"));
+        machine(80, 100, 5, stones + "]");
+        command("setblock 82 " + DRUM + " 100 createzoetrope:projection_lens[facing=east]{ScrollValue:6}");
+        command("fill 86 -60 95 86 -50 105 minecraft:gray_concrete");
+        command("gamemode spectator @a");
+        Vec3 middle = new Vec3(86, DRUM + 3, 100.5);
+        double[] brightness = new double[2];
+        for (int i = 0; i < 2; i++) {
+            aim(new double[] {79, i == 0 ? GROUND : GROUND + 7, 104}, middle);
+            until("the stones", () -> aimedAt(new BlockPos(82, DRUM, 100), LensAim.AHEAD, 4));
+            sleep(1000);
+            shot("steady-light-" + i);
+            brightness[i] = brightness("steady-light-" + i, 600, 270, 80, 60);
+        }
+        check("the picture is as bright from below as from above (" + Math.round(brightness[0]) + " and "
+            + Math.round(brightness[1]) + ")", () -> Math.abs(brightness[0] - brightness[1]) < 0.1 * brightness[0]);
+        command("gamemode creative @a");
+    }
+
     private void goggles() throws Exception {
         command("item replace entity @a armor.head with create:goggles");
         lookAtDrum(20, 16);
@@ -393,7 +503,7 @@ public final class ClientTest implements Runnable {
         series("ponder-zoetrope", 12, 0.25);
         type("d");
         sleep(1000);
-        series("ponder-lens", 12, 0.4);
+        series("ponder-lens", 16, 0.4);
         client(() -> Game.closeScreen(mc));
         until("the scenes to close", () -> Game.screen(mc) == null);
     }
@@ -407,7 +517,8 @@ public final class ClientTest implements Runnable {
         shot("transparency-drum");
         aim(new double[] {36, GROUND + 3, 47}, new Vec3(62, DRUM + 5, 40.5));
         sleep(2500);
-        shot("transparency-picture");
+        // More than one, as some slots are empty
+        series("transparency-picture", 4, 1);
         command("gamemode survival @a");
         command("clear @a");
         aimAtSlot(2);
@@ -582,6 +693,17 @@ public final class ClientTest implements Runnable {
             }
         }
         return grey / (double) (width * height);
+    }
+
+    /** How bright an area is on average, from 0 to 255. */
+    private double brightness(String name, int left, int top, int width, int height) throws Exception {
+        BufferedImage image = ImageIO.read(out.resolve(name + ".png").toFile());
+        long total = 0;
+        for (int x = left; x < left + width; x++)
+            for (int y = top; y < top + height; y++)
+                for (int shift = 0; shift < 24; shift += 8)
+                    total += image.getRGB(x, y) >> shift & 255;
+        return total / 3.0 / (width * height);
     }
 
     /** Several pictures in a row, so many a second, next to each other in one file. */

@@ -22,7 +22,11 @@ class ProjectionLensTooltip extends TooltipBehaviour<ProjectionLensBlockEntity> 
         if (blockEntity.getZoetrope() == null)
             problem(tooltip, Component.translatable("createzoetrope.goggles.lens.no_zoetrope"));
         else if (blockEntity.getWallDistance() == 0)
-            problem(tooltip, Component.translatable("createzoetrope.goggles.lens.no_wall", ProjectionLensBlockEntity.RANGE));
+            problem(tooltip, Component.translatable(switch (blockEntity.getAim()) {
+                case AHEAD -> "createzoetrope.goggles.lens.no_wall";
+                case UP -> "createzoetrope.goggles.lens.no_ceiling";
+                case DOWN -> "createzoetrope.goggles.lens.no_floor";
+            }, ProjectionLensBlockEntity.RANGE));
         else
             CreateLang.builder().add(Component.translatable("createzoetrope.goggles.lens.size",
                     blockEntity.getSize(), blockEntity.getSize()))

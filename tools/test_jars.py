@@ -525,7 +525,7 @@ def check_old_world(server):
     server.check("... with every frame", *zoetrope_has_frames(server.target, 8, 8))
     server.check_poses("... and every pose", f"block 8 {Y + 1} 8 Poses")
     server.check("... which is still turning", f"data block 8 {Y + 1} 8 {{Speed:16.0f}}")
-    server.check("... its lens and the size of the picture", f"block 8 {Y + 1} 6 createzoetrope:projection_lens[facing=north]",
+    server.check("... its lens and the size of the picture", f"block 8 {Y + 1} 6 createzoetrope:projection_lens[facing=north,aim=ahead]",
                  f"data block 8 {Y + 1} 6 {{ScrollValue:9}}", f"block 8 {Y + 1} 8 createzoetrope:zoetrope[powered=true]")
     check_item(server, "... and a filled Zoetrope in a chest,", f"block 14 {Y} 8", "Items[{Slot:5b}]")
     server.check("... and lenses in a chest", f"data block 14 {Y} 8 Items[{{Slot:7b,id:\"createzoetrope:projection_lens\"}}]")
@@ -562,6 +562,9 @@ def check_new_blocks(server):
     server.check("... and off", off)
 
     server.send(f"setblock 26 {Y + 1} 8 createzoetrope:projection_lens[facing=east]{{ScrollValue:12}}")
+    # The other Zoetrope gets one that throws its picture on the ceiling
+    server.send(f"setblock 32 {Y + 1} 10 createzoetrope:projection_lens[facing=south,aim=up]{{ScrollValue:5}}")
+    server.check("so does a lens that is aimed up", f"block 32 {Y + 1} 8 createzoetrope:zoetrope[powered=true]")
     server.check("... and is there before the restart", on, f"data block 26 {Y + 1} 8 {{ScrollValue:12}}")
 
 
@@ -570,16 +573,20 @@ def check_machines(server):
     count = "count:{}" if server.target.modern else "Count:{}b"
     full = ('components:{"minecraft:container":[{slot:0,item:{id:"minecraft:dirt",count:1}}]}' if server.target.modern
             else 'tag:{BlockEntityTag:{Items:[{Slot:0b,id:"minecraft:dirt",Count:1b}]}}')
+    package = ('components:{"create:package_contents":[{slot:0,item:{id:"minecraft:dirt",count:1}}]}' if server.target.modern
+               else 'tag:{Items:{Size:9,Items:[{Slot:0,id:"minecraft:dirt",Count:1b}]}}')
     server.send(f"setblock 40 {Y + 1} 8 createzoetrope:zoetrope")
     check_footprint(server, "a Zoetrope without a motor", 40, 8)
     server.send(f"setblock 40 {Y + 2} 8 minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:\"minecraft:shulker_box\",{count.format(1)},{full}}},"
-                f"{{Slot:1b,id:\"minecraft:apple\",{count.format(14)}}}]}}")
+                f"{{Slot:1b,id:\"create:cardboard_package_12x12\",{count.format(1)},{package}}},"
+                f"{{Slot:2b,id:\"minecraft:apple\",{count.format(14)}}}]}}")
     slots = f"data block 40 {Y + 1} 8 Items"
     server.check("a hopper fills all twelve slots", f"{slots}[{SLOTS - 1}]",
                  *(f"data block 40 {Y + 1} 8 {{Items:[{{Slot:{slot}b,id:\"minecraft:apple\",{count.format(1)}}}]}}" for slot in range(SLOTS)))
     time.sleep(2)
-    server.check("... with one item each, and not with a filled shulker box",
-                 f"data block 40 {Y + 2} 8 {{Items:[{{Slot:1b,{count.format(2)}}}]}}", f"data block 40 {Y + 2} 8 Items[{{Slot:0b}}]")
+    server.check("... with one item each, and not with a filled shulker box or package",
+                 f"data block 40 {Y + 2} 8 {{Items:[{{Slot:2b,{count.format(2)}}}]}}", f"data block 40 {Y + 2} 8 Items[{{Slot:0b}}]",
+                 f"data block 40 {Y + 2} 8 Items[{{Slot:1b,id:\"create:cardboard_package_12x12\"}}]")
     server.send(f"setblock 40 {Y + 2} 8 minecraft:air")
     # A funnel waits until its last item is gone, so something has to catch them
     server.send(f"setblock 38 {Y} 9 minecraft:hopper")
@@ -614,6 +621,8 @@ def check_after_restart(server):
     server.check("... and the size of the picture", f"data block 26 {Y + 1} 8 {{ScrollValue:12}}",
                  f"block 24 {Y + 1} 8 createzoetrope:zoetrope[powered=true]")
 
+    server.check("... and the lens that is aimed up", f"block 32 {Y + 1} 10 createzoetrope:projection_lens[facing=south,aim=up]",
+                 f"data block 32 {Y + 1} 10 {{ScrollValue:5}}")
     server.check("... and what machines put in, and the signal",
                  f"data block 40 {Y + 1} 8 {{Items:[{{Slot:0b,id:\"minecraft:bread\"}}]}}", f"data block 42 {Y + 1} 7 {{OutputSignal:10}}")
 

@@ -8,8 +8,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
+import com.zurrtum.create.AllDataComponents;
 import com.zurrtum.create.content.equipment.clipboard.ClipboardCloneable;
+import com.zurrtum.create.content.equipment.toolbox.ToolboxInventory;
 import com.zurrtum.create.content.kinetics.base.KineticBlockEntity;
 
 import org.jspecify.annotations.Nullable;
@@ -158,8 +161,10 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
 
     /** Filled containers are refused, so zoetropes can't be nested inside each other without limit. */
     static boolean hasContents(ItemStack stack) {
-        return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
-                .nonEmptyItems().iterator().hasNext()
+        ToolboxInventory toolbox = stack.get(AllDataComponents.TOOLBOX_INVENTORY);
+        return Stream.of(DataComponents.CONTAINER, AllDataComponents.PACKAGE_CONTENTS)
+                .anyMatch(type -> stack.getOrDefault(type, ItemContainerContents.EMPTY).nonEmptyItems().iterator().hasNext())
+            || toolbox != null && !toolbox.isEmpty()
             || !stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).isEmpty();
     }
 
