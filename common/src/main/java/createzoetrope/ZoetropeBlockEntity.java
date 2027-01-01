@@ -153,7 +153,9 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
     static boolean hasContents(ItemStack stack) {
         CompoundTag block = BlockItem.getBlockEntityData(stack);
         CompoundTag item = stack.getTag();
-        return block != null && countFrames(block) > 0 || item != null && countFrames(item) > 0;
+        return block != null && countFrames(block) > 0 || item != null && (countFrames(item) > 0
+            // Create's packages and toolboxes keep their list of items one level deeper
+            || countFrames(item.getCompound(ITEMS_TAG)) > 0 || countFrames(item.getCompound("Inventory")) > 0);
     }
 
     /** How many items are saved in a tag, be it from here or from another container. */

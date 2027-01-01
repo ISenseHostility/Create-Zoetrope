@@ -5,7 +5,9 @@ import com.simibubi.create.foundation.block.IBE;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -14,11 +16,14 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Sits against one side of a zoetrope and throws the frames passing that side onto the wall it faces. */
+/** Sits against one side of a zoetrope and throws the frames passing that side onto a wall, the ceiling or the floor. */
 public class ProjectionLensBlock extends HorizontalDirectionalBlock implements IBE<ProjectionLensBlockEntity>, IWrenchable {
+    public static final EnumProperty<LensAim> AIM = EnumProperty.create("aim", LensAim.class);
+
     private static final VoxelShape ALONG_Z = Block.box(3, 0, 0, 13, 14, 16);
     private static final VoxelShape ALONG_X = Block.box(0, 0, 3, 16, 14, 13);
 
@@ -27,12 +32,12 @@ public class ProjectionLensBlock extends HorizontalDirectionalBlock implements I
 
     public ProjectionLensBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(AIM, LensAim.AHEAD));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder.add(FACING));
+        super.createBlockStateDefinition(builder.add(FACING, AIM));
     }
 
     /** Where a lens goes to use the given side of a zoetrope. */
@@ -67,6 +72,19 @@ public class ProjectionLensBlock extends HorizontalDirectionalBlock implements I
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         IBE.onRemove(state, level, pos, newState);
+    }
+
+    /** On its sides, a wrench aims the lens. On the top and bottom it turns the whole block, as it does for others. */
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        if (context.getClickedFace().getAxis().isVertical())
+            return IWrenchable.super.onWrenched(state, context);
+        Level level = context.getLevel();
+        if (!level.isClientSide) {
+            level.setBlockAndUpdate(context.getClickedPos(), state.cycle(AIM));
+            IWrenchable.playRotateSound(level, context.getClickedPos());
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
