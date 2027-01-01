@@ -1,18 +1,48 @@
 {
   "variants": {
-    "facing=north": {
+    "aim=ahead,facing=north": {
       "model": "createzoetrope:block/projection_lens"
     },
-    "facing=east": {
+    "aim=ahead,facing=east": {
       "model": "createzoetrope:block/projection_lens",
       "y": 90
     },
-    "facing=south": {
+    "aim=ahead,facing=south": {
       "model": "createzoetrope:block/projection_lens",
       "y": 180
     },
-    "facing=west": {
+    "aim=ahead,facing=west": {
       "model": "createzoetrope:block/projection_lens",
+      "y": 270
+    },
+    "aim=up,facing=north": {
+      "model": "createzoetrope:block/projection_lens_up"
+    },
+    "aim=up,facing=east": {
+      "model": "createzoetrope:block/projection_lens_up",
+      "y": 90
+    },
+    "aim=up,facing=south": {
+      "model": "createzoetrope:block/projection_lens_up",
+      "y": 180
+    },
+    "aim=up,facing=west": {
+      "model": "createzoetrope:block/projection_lens_up",
+      "y": 270
+    },
+    "aim=down,facing=north": {
+      "model": "createzoetrope:block/projection_lens_down"
+    },
+    "aim=down,facing=east": {
+      "model": "createzoetrope:block/projection_lens_down",
+      "y": 90
+    },
+    "aim=down,facing=south": {
+      "model": "createzoetrope:block/projection_lens_down",
+      "y": 180
+    },
+    "aim=down,facing=west": {
+      "model": "createzoetrope:block/projection_lens_down",
       "y": 270
     }
   }

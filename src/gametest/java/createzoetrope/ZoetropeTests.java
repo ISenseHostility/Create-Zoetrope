@@ -6,20 +6,24 @@ import java.util.List;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.funnel.FunnelBlock;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,6 +33,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.HopperBlock;
@@ -203,6 +208,42 @@ public class ZoetropeTests {
             helper.assertTrue(player.getMainHandItem() == full && full.getCount() == 1, "lost a filled " + item);
         }
         helper.succeed();
+    }
+
+    /** Create has containers of its own, which don't keep their items where the game does. */
+    @GameTest(template = "empty")
+    public static void refusesFilledPackagesAndToolboxes(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack emptyToolbox = new ItemStack(AllBlocks.TOOLBOXES.get(DyeColor.BROWN));
+        for (ItemStack full : List.of(PackageItem.containing(List.of(new ItemStack(Items.DIRT))), filledToolbox(helper))) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, full);
+            click(helper, player, hitSlotZero(zoetrope));
+            helper.assertTrue(zoetrope.getFrame(0).isEmpty(), "accepted a filled " + full.getItem());
+            helper.assertTrue(player.getMainHandItem() == full && full.getCount() == 1, "lost a filled " + full.getItem());
+            helper.assertFalse(zoetrope.getContainer().canPlaceItem(0, full), "a hopper could put in a filled " + full.getItem());
+        }
+        helper.assertTrue(zoetrope.getContainer().canPlaceItem(0, emptyToolbox), "refused an empty toolbox");
+        helper.succeed();
+    }
+
+    /** One that was filled as a block and then picked up. */
+    private static ItemStack filledToolbox(GameTestHelper helper) {
+        BlockPos pos = CENTER.above(3);
+        helper.setBlock(pos, AllBlocks.TOOLBOXES.get(DyeColor.BROWN).get());
+        BlockEntity entity = helper.getBlockEntity(pos);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag tag = entity.saveWithoutMetadata(registries);
+        ListTag items = new ListTag();
+        CompoundTag dirt = (CompoundTag) new ItemStack(Items.DIRT).save(registries);
+        dirt.putInt("Slot", 0);
+        items.add(dirt);
+        tag.getCompound("Inventory").put("Items", items);
+        entity.loadWithComponents(tag, registries);
+        BlockState state = entity.getBlockState();
+        ItemStack filled = state.getBlock().getCloneItemStack(helper.getLevel(), entity.getBlockPos(), state);
+        helper.setBlock(pos, Blocks.AIR);
+        return filled;
     }
 
     // Clipboard
@@ -512,6 +553,74 @@ public class ZoetropeTests {
         ProjectionLensBlockEntity lens = helper.getBlockEntity(pos);
         helper.assertTrue(lens.findWall() == 6, "expected the wall 6 blocks away, got " + lens.findWall());
         helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void aWrenchOnItsSideAimsALens(GameTestHelper helper) {
+        ZoetropeBlockEntity zoetrope = place(helper);
+        zoetrope.setFrame(0, new ItemStack(Items.APPLE));
+        BlockPos pos = CENTER.south(2);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, AllItems.WRENCH.asStack());
+        GameTestSequence sequence = helper.startSequence().thenIdle(2)
+            .thenExecute(() -> helper.setBlock(pos, CreateZoetrope.PROJECTION_LENS.get().defaultBlockState()
+                .setValue(ProjectionLensBlock.FACING, Direction.SOUTH)))
+            .thenExecute(() -> ((ProjectionLensBlockEntity) helper.getBlockEntity(pos)).setSize(9));
+        for (LensAim aim : List.of(LensAim.UP, LensAim.DOWN, LensAim.AHEAD)) {
+            sequence.thenExecuteAfter(1, () -> {
+                BlockPos at = helper.absolutePos(pos);
+                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(at), Direction.EAST, at, false);
+                player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            }).thenExecuteAfter(1, () -> {
+                helper.assertBlockProperty(pos, ProjectionLensBlock.AIM, aim);
+                helper.assertBlockProperty(pos, ProjectionLensBlock.FACING, Direction.SOUTH);
+                helper.assertBlockProperty(CENTER, ZoetropeBlock.POWERED, true);
+                ProjectionLensBlockEntity lens = (ProjectionLensBlockEntity) helper.getBlockEntity(pos);
+                helper.assertTrue(lens.getZoetrope() == zoetrope && lens.getFrameNumber() == 1, "lost its zoetrope");
+                helper.assertTrue(lens.getSize() == 9, "forgot its size");
+            });
+        }
+        sequence.thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void anAimedLensLooksForTheCeilingOrTheFloor(GameTestHelper helper) {
+        helper.setBlock(CENTER.east(2), Blocks.STONE);
+        helper.setBlock(CENTER.above(1), Blocks.GLASS);
+        helper.setBlock(CENTER.above(4), Blocks.STONE);
+        helper.setBlock(CENTER.below(1), Blocks.AIR);
+        helper.setBlock(CENTER.below(2), Blocks.STONE);
+        for (LensAim aim : LensAim.values()) {
+            int distance = aimedLens(helper, aim).findWall();
+            int expected = aim == LensAim.UP ? 4 : 2;
+            helper.assertTrue(distance == expected, "aimed " + aim + ", expected " + expected + " blocks, got " + distance);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void onlyStainedGlassRightInFrontColorsTheLight(GameTestHelper helper) {
+        for (LensAim aim : LensAim.values()) {
+            BlockPos front = CENTER.relative(aim.bend(Direction.EAST));
+            int plain = aimedLens(helper, aim).findLightColor();
+            for (Block glass : List.of(Blocks.RED_STAINED_GLASS, Blocks.RED_STAINED_GLASS_PANE)) {
+                helper.setBlock(front, glass);
+                int color = aimedLens(helper, aim).findLightColor();
+                helper.assertTrue(color == (DyeColor.RED.getTextureDiffuseColor() & 0xFFFFFF), glass + " made the light " + Integer.toHexString(color));
+                helper.setBlock(front, Blocks.GLASS);
+                helper.assertTrue(aimedLens(helper, aim).findLightColor() == plain, "clear glass colored the light");
+                helper.setBlock(front, Blocks.AIR);
+            }
+            helper.setBlock(front.relative(aim.bend(Direction.EAST)), Blocks.RED_STAINED_GLASS);
+            helper.assertTrue(aimedLens(helper, aim).findLightColor() == plain, "a window further away colored the light");
+        }
+        helper.succeed();
+    }
+
+    private static ProjectionLensBlockEntity aimedLens(GameTestHelper helper, LensAim aim) {
+        helper.setBlock(CENTER, CreateZoetrope.PROJECTION_LENS.get().defaultBlockState()
+            .setValue(ProjectionLensBlock.FACING, Direction.EAST).setValue(ProjectionLensBlock.AIM, aim));
+        return (ProjectionLensBlockEntity) helper.getBlockEntity(CENTER);
     }
 
     /** The picture has to be the frame a player sees on that side of the drum. */

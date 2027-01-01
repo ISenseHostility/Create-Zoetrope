@@ -7,8 +7,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
+import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.equipment.clipboard.ClipboardCloneable;
+import com.simibubi.create.content.equipment.toolbox.ToolboxInventory;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.utility.CreateLang;
 
@@ -151,8 +155,10 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
 
     /** Filled containers are refused, so zoetropes can't be nested inside each other without limit. */
     static boolean hasContents(ItemStack stack) {
-        return stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
-                .nonEmptyStream().findAny().isPresent()
+        ToolboxInventory toolbox = stack.get(AllDataComponents.TOOLBOX_INVENTORY);
+        return Stream.of(DataComponents.CONTAINER, AllDataComponents.PACKAGE_CONTENTS)
+                .anyMatch(type -> stack.getOrDefault(type, ItemContainerContents.EMPTY).nonEmptyStream().findAny().isPresent())
+            || toolbox != null && IntStream.range(0, toolbox.getSlots()).anyMatch(slot -> !toolbox.getStackInSlot(slot).isEmpty())
             || !stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).isEmpty();
     }
 

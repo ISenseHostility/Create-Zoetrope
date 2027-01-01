@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.BeaconBeamBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -25,10 +26,16 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
     public static final int MAX_SIZE = 16;
     private static final int DEFAULT_SIZE = 3;
     private static final int SCAN_INTERVAL = 10;
+    /** A warm white, without any glass in front. */
+    public static final int PLAIN_LIGHT = 0xFFEEC8;
 
     private ScrollValueBehaviour size;
     /** How many blocks away the wall is, or 0 when there is none in range. Only kept up to date on the client. */
     private int wallDistance;
+    /** The color of the light, which stained glass in front of the lens can change. Only on the client as well. */
+    private int lightColor = PLAIN_LIGHT;
+    /** The way the light went when it last looked for a wall, or null. */
+    private Direction scanned;
     /** The last one that comparators were told about. */
     private int frameNumber = -1;
 
@@ -49,6 +56,15 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
         return getBlockState().getValue(ProjectionLensBlock.FACING);
     }
 
+    public LensAim getAim() {
+        return getBlockState().getValue(ProjectionLensBlock.AIM);
+    }
+
+    /** The way the light goes. */
+    public Direction getBeam() {
+        return getAim().bend(getFacing());
+    }
+
     /** The width and height of the picture, in blocks. */
     public int getSize() {
         return size.getValue();
@@ -60,6 +76,11 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
 
     public int getWallDistance() {
         return wallDistance;
+    }
+
+    /** As red, green and blue, without an alpha. */
+    public int getLightColor() {
+        return lightColor;
     }
 
     /** The zoetrope this lens is fitted to, or null. */
@@ -79,8 +100,12 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
     @Override
     public void tick() {
         super.tick();
-        if (level.isClientSide)
+        if (level.isClientSide) {
+            // Not half a second later, or the picture would hang in the air after the lens is aimed
+            if (scanned != getBeam())
+                scan();
             return;
+        }
         int now = getFrameNumber();
         if (now == frameNumber)
             return;
@@ -92,29 +117,44 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
     public void lazyTick() {
         super.lazyTick();
         if (level.isClientSide)
-            wallDistance = findWall();
-        // The picture may have been moved or resized
+            scan();
+        // The picture may have been resized
         invalidateRenderBoundingBox();
     }
 
-    /** The distance to the first solid wall. Light passes through glass, fences and the like. */
+    private void scan() {
+        scanned = getBeam();
+        wallDistance = findWall();
+        lightColor = findLightColor();
+        invalidateRenderBoundingBox();
+    }
+
+    /** The distance to the first solid wall, ceiling or floor. Light passes through glass, fences and the like. */
     int findWall() {
-        Direction facing = getFacing();
+        Direction beam = getBeam();
         for (int distance = 1; distance <= RANGE; distance++) {
-            BlockPos pos = worldPosition.relative(facing, distance);
+            BlockPos pos = worldPosition.relative(beam, distance);
             BlockState state = level.getBlockState(pos);
-            if (state.canOcclude() && state.isFaceSturdy(level, pos, facing.getOpposite()))
+            if (state.canOcclude() && state.isFaceSturdy(level, pos, beam.getOpposite()))
                 return distance;
         }
         return 0;
+    }
+
+    /** Stained glass and its panes are a filter, but only right in front of the lens: further away they're a window. */
+    int findLightColor() {
+        return level.getBlockState(worldPosition.relative(getBeam())).getBlock() instanceof BeaconBeamBlock glass
+            ? glass.getColor().getTextureDiffuseColor() & 0xFFFFFF : PLAIN_LIGHT;
     }
 
     @Override
     protected AABB createRenderBoundingBox() {
         Direction facing = getFacing();
         double side = getSize() / 2.0;
-        return new AABB(worldPosition)
-            .expandTowards(Vec3.atLowerCornerOf(facing.getNormal()).scale(wallDistance))
+        AABB beam = new AABB(worldPosition).expandTowards(Vec3.atLowerCornerOf(getBeam().getNormal()).scale(wallDistance));
+        if (getAim() != LensAim.AHEAD)
+            return beam.inflate(side, 0, side);
+        return beam
             .inflate(facing.getAxis() == Direction.Axis.Z ? side : 0, 0, facing.getAxis() == Direction.Axis.X ? side : 0)
             .expandTowards(0, getSize(), 0);
     }
@@ -125,7 +165,11 @@ public class ProjectionLensBlockEntity extends SmartBlockEntity implements IHave
         if (getZoetrope() == null)
             problem(tooltip, Component.translatable("createzoetrope.goggles.lens.no_zoetrope"));
         else if (wallDistance == 0)
-            problem(tooltip, Component.translatable("createzoetrope.goggles.lens.no_wall", RANGE));
+            problem(tooltip, Component.translatable(switch (getAim()) {
+                case AHEAD -> "createzoetrope.goggles.lens.no_wall";
+                case UP -> "createzoetrope.goggles.lens.no_ceiling";
+                case DOWN -> "createzoetrope.goggles.lens.no_floor";
+            }, RANGE));
         else
             CreateLang.builder().add(Component.translatable("createzoetrope.goggles.lens.size", getSize(), getSize()))
                 .style(ChatFormatting.GRAY).forGoggles(tooltip, 1);

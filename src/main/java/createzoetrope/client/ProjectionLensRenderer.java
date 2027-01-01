@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
 
 import createzoetrope.FrameLayout;
+import createzoetrope.LensAim;
 import createzoetrope.ProjectionLensBlockEntity;
 import createzoetrope.ZoetropeBlockEntity;
 import net.createmod.catnip.render.SuperRenderTypeBuffer;
@@ -17,7 +18,8 @@ import net.minecraft.core.Direction;
 
 /**
  * Draws the picture on the wall and the beam of light leading to it. The picture stands level with the
- * bottom of the lens and grows upwards, so that making it bigger doesn't push it into the floor.
+ * bottom of the lens and grows upwards, so that making it bigger doesn't push it into the floor. On a
+ * ceiling or a floor, the middle of the picture is right above or below the lens.
  */
 public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLensBlockEntity> {
     /** Kept clear of the wall, and of each other, so that they don't flicker. */
@@ -28,11 +30,16 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
     /** The room left around the frames, compared to a frame of about half a block. */
     private static final float MARGIN = 0.05f;
 
-    private static final int LIGHT_RED = 255;
-    private static final int LIGHT_GREEN = 238;
-    private static final int LIGHT_BLUE = 200;
+    /** The corners of the lit glass, just in front of the pane in the block models. */
+    private static final float[][] GLASS_AHEAD = corners(0.18f, 0.38f, 0.74f, 0.42f);
+    private static final float[][] GLASS_UP = corners(0.18f, -0.43f, -0.225f, 0.295f);
+    private static final float[][] GLASS_DOWN = corners(0.18f, 0.225f, 0.43f, 0.17f);
+
     private static final int GLOW_ALPHA = 50;
     private static final int BEAM_ALPHA = 28;
+    /** Colors are darker than plain light, so they need more of it to be seen. */
+    private static final int COLORED_GLOW_ALPHA = 100;
+    private static final int COLORED_BEAM_ALPHA = 56;
     private static final int BEAM_END_ALPHA = 4;
 
     public ProjectionLensRenderer(BlockEntityRendererProvider.Context context) {
@@ -62,12 +69,26 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
         poseStack.pushPose();
         poseStack.translate(0.5, 0, 0.5);
         poseStack.mulPose(Axis.YP.rotationDegrees(FrameLayout.directionAngle(lens.getFacing())));
-        renderLight(poseStack.last(), lightBuffer(buffers), size, wall);
-        renderPicture(zoetrope, lens.getFacing(), size, wall, poseStack, buffers);
+        float[][] glass = switch (lens.getAim()) {
+            case AHEAD -> GLASS_AHEAD;
+            case UP -> GLASS_UP;
+            case DOWN -> GLASS_DOWN;
+        };
+        float bottom = 0;
+        if (lens.getAim() != LensAim.AHEAD) {
+            // Tips the light over around the middle of the lens. The normals stay as they are, or the game would shade
+            // the picture like the underside of something, and it would be a lot darker than on a wall.
+            poseStack.translate(0, 0.5, 0);
+            poseStack.last().pose().rotate(Axis.XP.rotationDegrees(lens.getAim() == LensAim.UP ? -90 : 90));
+            bottom = -size / 2;
+        }
+        renderLight(poseStack.last(), lightBuffer(buffers), lens.getLightColor(), glass,
+            corners(size / 2, bottom, bottom + size, wall - GLOW_OFFSET));
+        renderPicture(zoetrope, lens.getFacing(), size, bottom, wall, poseStack, buffers);
         poseStack.popPose();
     }
 
-    private static void renderPicture(ZoetropeBlockEntity zoetrope, Direction side, float size, float wall,
+    private static void renderPicture(ZoetropeBlockEntity zoetrope, Direction side, float size, float bottom, float wall,
                                       PoseStack poseStack, MultiBufferSource buffers) {
         int slot = FrameLayout.slotFacing(side, ZoetropeRenderer.drumAngle(zoetrope, true));
         if (zoetrope.getFrame(slot).isEmpty())
@@ -83,7 +104,7 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
             highest = Math.max(highest, zoetrope.getPose(i).height());
         }
         float scale = size / (space + highest / 16f);
-        poseStack.translate(0, space / 2 * scale, wall - PICTURE_OFFSET);
+        poseStack.translate(0, bottom + space / 2 * scale, wall - PICTURE_OFFSET);
         poseStack.mulPose(Axis.YP.rotationDegrees(180));
         poseStack.scale(scale, scale, FLATNESS);
         FrameRenderer.render(zoetrope, slot, poseStack, buffers, LightTexture.FULL_BRIGHT);
@@ -95,26 +116,31 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
         return buffers instanceof SuperRenderTypeBuffer ponder ? ponder.getLateBuffer(type) : buffers.getBuffer(type);
     }
 
-    private static void renderLight(PoseStack.Pose pose, VertexConsumer buffer, float size, float wall) {
-        float half = size / 2;
-        float end = wall - GLOW_OFFSET;
-        float[][] glass = {{-0.18f, 0.38f, 0.42f}, {0.18f, 0.38f, 0.42f}, {0.18f, 0.74f, 0.42f}, {-0.18f, 0.74f, 0.42f}};
-        float[][] picture = {{-half, 0, end}, {half, 0, end}, {half, size, end}, {-half, size, end}};
-
-        quad(pose, buffer, picture[0], picture[1], picture[2], picture[3], GLOW_ALPHA, GLOW_ALPHA);
-        quad(pose, buffer, glass[0], glass[1], glass[2], glass[3], 160, 160);
+    private static void renderLight(PoseStack.Pose pose, VertexConsumer buffer, int color, float[][] glass,
+                                    float[][] picture) {
+        boolean plain = color == ProjectionLensBlockEntity.PLAIN_LIGHT;
+        int glowAlpha = plain ? GLOW_ALPHA : COLORED_GLOW_ALPHA;
+        int beamAlpha = plain ? BEAM_ALPHA : COLORED_BEAM_ALPHA;
+        quad(pose, buffer, color, picture[0], picture[1], picture[2], picture[3], glowAlpha, glowAlpha);
+        quad(pose, buffer, color, glass[0], glass[1], glass[2], glass[3], 160, 160);
         for (int i = 0; i < 4; i++) {
             int next = (i + 1) % 4;
-            quad(pose, buffer, glass[i], glass[next], picture[next], picture[i], BEAM_ALPHA, BEAM_END_ALPHA);
+            quad(pose, buffer, color, glass[i], glass[next], picture[next], picture[i], beamAlpha, BEAM_END_ALPHA);
         }
     }
 
+    /** An upright square, from its bottom left corner around. */
+    private static float[][] corners(float halfWidth, float bottom, float top, float distance) {
+        return new float[][] {{-halfWidth, bottom, distance}, {halfWidth, bottom, distance}, {halfWidth, top, distance},
+            {-halfWidth, top, distance}};
+    }
+
     /** A quad as two triangles, visible from both sides. The two alphas are for its first and last two corners. */
-    private static void quad(PoseStack.Pose pose, VertexConsumer buffer, float[] a, float[] b, float[] c, float[] d,
-                             int alphaAB, int alphaCD) {
+    private static void quad(PoseStack.Pose pose, VertexConsumer buffer, int color, float[] a, float[] b, float[] c,
+                             float[] d, int alphaAB, int alphaCD) {
         float[][] corners = {a, b, c, a, c, d, c, b, a, d, c, a};
         for (float[] corner : corners)
             buffer.addVertex(pose, corner[0], corner[1], corner[2])
-                .setColor(LIGHT_RED, LIGHT_GREEN, LIGHT_BLUE, corner == a || corner == b ? alphaAB : alphaCD);
+                .setColor((corner == a || corner == b ? alphaAB : alphaCD) << 24 | color);
     }
 }

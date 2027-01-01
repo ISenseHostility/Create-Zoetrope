@@ -35,11 +35,17 @@
   "block.createzoetrope.projection_lens.tooltip.behaviour2": "Sets the _size_ of the picture.",
   "block.createzoetrope.projection_lens.tooltip.condition3": "When Read by a Comparator",
   "block.createzoetrope.projection_lens.tooltip.behaviour3": "Gives a signal from _1 to 12_: the number of the frame in the picture.",
+  "block.createzoetrope.projection_lens.tooltip.condition4": "When R-Clicked on a Side with a Wrench",
+  "block.createzoetrope.projection_lens.tooltip.behaviour4": "Aims the picture at the _ceiling_, the _floor_ or the _wall_.",
+  "block.createzoetrope.projection_lens.tooltip.condition5": "When Behind Stained Glass",
+  "block.createzoetrope.projection_lens.tooltip.behaviour5": "_Stained glass_ right in front of the lens gives its light that _color_.",
   "createzoetrope.lens.size": "Picture Size",
   "createzoetrope.goggles.lens": "Projection Lens:",
   "createzoetrope.goggles.lens.size": "Picture: %s x %s blocks",
   "createzoetrope.goggles.lens.no_zoetrope": "No Zoetrope behind it",
   "createzoetrope.goggles.lens.no_wall": "No solid wall within %s blocks",
+  "createzoetrope.goggles.lens.no_ceiling": "No solid ceiling within %s blocks",
+  "createzoetrope.goggles.lens.no_floor": "No solid floor within %s blocks",
   "createzoetrope.ponder.zoetrope.header": "Animating Items with the Zoetrope",
   "createzoetrope.ponder.zoetrope.text_1": "The Zoetrope holds twelve items around its rim. Each one is a frame of an animation",
   "createzoetrope.ponder.zoetrope.text_2": "Right-click its slots with any item to fill them",
@@ -50,5 +56,7 @@
   "createzoetrope.ponder.projection_lens.header": "Projecting an Animation onto a Wall",
   "createzoetrope.ponder.projection_lens.text_1": "A Projection Lens can be placed against any side of a Zoetrope. It turns on the strobe by itself",
   "createzoetrope.ponder.projection_lens.text_2": "The animation plays on the first solid wall in front of it, up to %1$s blocks away",
-  "createzoetrope.ponder.projection_lens.text_3": "Use the value panel on top of the Lens to change the size of the picture"
+  "createzoetrope.ponder.projection_lens.text_3": "Use the value panel on top of the Lens to change the size of the picture",
+  "createzoetrope.ponder.projection_lens.text_4": "Stained Glass right in front of the Lens gives the light its color",
+  "createzoetrope.ponder.projection_lens.text_5": "Right-click a side of the Lens with a Wrench to aim it at the ceiling or the floor instead"
 }
