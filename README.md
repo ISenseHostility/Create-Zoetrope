@@ -43,11 +43,12 @@
 - **⚙️ Runs on rotation:** the speed of the shaft is the frame rate. Turn it the other way, and the animation plays backwards.
 - **💡 Redstone strobe:** without power you see a spinning blur. With it, the drum seems to stand still and the frames come to life.
 - **📽️ Projection Lens:** plays the animation on any solid wall up to 24 blocks away, from 1x1 to 16x16 blocks. Up to four lenses fit around one Zoetrope.
+- **🎬 Projection Screen:** a white cloth that catches the picture without a wall, and shows it on both sides. Make it as big as you like.
 - **🔦 Walls, ceilings and floors:** right-click the side of a lens with a wrench to aim it up or down.
 - **🌈 Colored light:** put stained glass right in front of a lens to color its light.
 - **🎵 Frame signal:** a comparator next to a lens reads which frame is showing, so lamps and note blocks can play along.
-- **📦 Keeps its frames:** break the Zoetrope, and the frames and their poses stay inside the item.
-- **🥽 At home in Create:** two Ponder scenes, goggle readouts, value panels, stress and Create's own item tooltips.
+- **📦 Keeps its frames:** break the Zoetrope, and the frames and their poses stay inside the item. Create's schematics keep the poses, too.
+- **🥽 At home in Create:** three Ponder scenes, goggle readouts, value panels, stress and Create's own item tooltips.
 
 <a name="how-it-works"></a>
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/headers/how-it-works.png" alt="How it works" width="100%">
@@ -67,7 +68,7 @@
 </div>
 
 > [!TIP]
-> Hold **W** while hovering over either block in your inventory to Ponder it.
+> Hold **W** while hovering over any of the blocks in your inventory to Ponder it.
 
 <a name="projection"></a>
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/headers/projection.png" alt="On the big screen" width="100%">
@@ -75,6 +76,8 @@
 Right-click a side of the Zoetrope with a **Projection Lens**. It snaps to the middle of that side, turns on the strobe without any redstone, and plays the animation on the first solid wall it faces. The light passes through glass, so you can hide the machine behind a window.
 
 The value panel on top of the lens sets the size of the picture. The picture starts level with the lens and grows upwards. If nothing shows up, look at the lens with goggles on: they tell you what's missing.
+
+To show the picture without a wall, hang up a **Projection Screen** in front of the lens, straight across its light. Right-click it with another one to place that one on the side you clicked, until the screen is big enough. Its bottom row goes level with the lens. The picture shows on both sides, and the right way round on each. Light that comes from the side, or from a lens aimed up or down, goes past it.
 
 To show the picture on the ceiling or the floor instead, right-click a side of the lens with a wrench. Each click takes it from the wall to the ceiling, then the floor, and back to the wall. The middle of the picture is right above or below the lens.
 
@@ -85,10 +88,11 @@ Put a comparator next to the lens to make other things play along. Its signal is
 <a name="recipes"></a>
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/headers/recipes.png" alt="Recipes" width="100%">
 
-<img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/recipes.png" alt="Zoetrope: a redstone lamp over three wooden slabs over andesite alloy, a shaft and andesite alloy. Projection Lens: glass between three copper ingots, with andesite alloy below." width="100%">
+<img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/recipes.png" alt="Zoetrope: a redstone lamp over three wooden slabs over andesite alloy, a shaft and andesite alloy. Projection Lens: glass between three copper ingots, with andesite alloy below. Six Projection Screens: three white wool between two rows of three sticks." width="100%">
 
 - **Zoetrope:** a redstone lamp, three wooden slabs of any kind, two andesite alloy and a shaft.
 - **Projection Lens:** three copper ingots, glass and an andesite alloy.
+- **Projection Screen:** three white wool and six sticks make six screens.
 
 <a name="installation"></a>
 <img src="https://raw.githubusercontent.com/ISenseHostility/Create-Zoetrope/latest/branding/headers/installation.png" alt="Installation" width="100%">
@@ -129,13 +133,16 @@ Turn on the strobe: give any block along the edge of the Zoetrope a redstone sig
 Yes. Filled maps work as frames, so build or draw twelve pictures, map them, and put the maps in the slots.
 
 **The lens is on, but there's no picture.**<br>
-Look at it with goggles on. It needs a Zoetrope behind it and a solid wall within 24 blocks in front of it, or a ceiling or floor if it aims up or down. Glass and other see-through blocks let the light through.
+Look at it with goggles on. It needs a Zoetrope behind it and a solid wall or a Projection Screen within 24 blocks in front of it, or a ceiling or floor if it aims up or down. Glass and other see-through blocks let the light through.
 
 **The picture hangs over the edge of my wall.**<br>
-Pick a smaller size on the value panel on top of the lens, or build a bigger wall.
+Pick a smaller size on the value panel on top of the lens, or build a bigger wall or screen.
 
 **Can I copy an animation to another Zoetrope?**<br>
 Its poses, yes. Right-click the first Zoetrope with Create's Clipboard, then left-click the second one. The items aren't copied, so put your own in the slots.
+
+**Do schematics copy an animation?**<br>
+Only its poses. The items are left out, so put those in yourself.
 
 **Can a machine change the frames?**<br>
 Yes, while the drum stands still. Hoppers and funnels put items in the first empty slot, one in each. Funnels at the sides or on top take them out again, and the poses stay. A hopper underneath takes nothing out. Hold Shift to place a hopper or funnel against the Zoetrope, or it goes in as a frame.
