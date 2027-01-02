@@ -568,6 +568,13 @@ def check_new_blocks(server):
     server.check("... and is there before the restart", on, f"data block 26 {Y + 1} 8 {{ScrollValue:12}}")
 
 
+def check_screen(server, what):
+    """Three of them, joined up in a corner."""
+    sides = lambda *joined: ",".join(f"{side}={'true' if side in joined else 'false'}" for side in ("north", "south", "up", "down"))
+    server.check(what, *(f"block 56 {y} {z} createzoetrope:projection_screen[axis=x,{sides(*joined)}]" for y, z, joined in (
+        (Y + 1, 8, ("south", "up")), (Y + 1, 9, ("north",)), (Y + 2, 8, ("down",)))))
+
+
 def check_machines(server):
     """Hoppers, funnels and comparators, on a Zoetrope that stands still."""
     count = "count:{}" if server.target.modern else "Count:{}b"
@@ -626,6 +633,12 @@ def check_after_restart(server):
     server.check("... and what machines put in, and the signal",
                  f"data block 40 {Y + 1} 8 {{Items:[{{Slot:0b,id:\"minecraft:bread\"}}]}}", f"data block 42 {Y + 1} 7 {{OutputSignal:10}}")
 
+    check_screen(server, "... and a Projection Screen, all in one piece")
+    server.send(f"setblock 56 {Y + 2} 8 minecraft:air destroy")
+    server.check("a broken Projection Screen drops itself",
+                 f"entity @e[type=item,x=56,y={Y + 2},z=8,distance=..3,nbt={{Item:{{id:\"createzoetrope:projection_screen\"}}}}]",
+                 f"block 56 {Y + 1} 8 createzoetrope:projection_screen[axis=x,up=false,south=true]")
+
     near = f"@e[type=item,x=24,y={Y + 1},z=8,distance=..8"
     # From an edge, as its other blocks have to follow
     server.send(f"setblock 25 {Y + 1} 7 minecraft:air destroy")
@@ -662,6 +675,9 @@ def run(target, port):
             check_old_world(server)
         check_new_blocks(server)
         check_machines(server)
+        for y, z in ((Y + 1, 8), (Y + 1, 9), (Y + 2, 8)):
+            server.send(f"setblock 56 {y} {z} createzoetrope:projection_screen[axis=x]")
+        check_screen(server, "Projection Screens next to each other join up")
         server.stop()
         server.start([jar, *others], "after a restart")
         check_after_restart(server)

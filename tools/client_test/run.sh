@@ -5,11 +5,13 @@
 #   tools/client_test/run.sh fabric-26.3          everything
 #   tools/client_test/run.sh fabric-26.3 bench    the frame rate in front of ten turning Zoetropes
 #   tools/client_test/run.sh fabric-26.3 light    only where a lens can aim, and the color of its light
+#   tools/client_test/run.sh fabric-26.3 screen   only the Projection Screen
 #   tools/client_test/run.sh fabric-26.3 ponder   only the tooltips and the Ponder scenes
 #
 # Names: fabric-26.3 (and the others in versions/), neoforge-1.21.1, forge-1.20.1, neoforge-1.20.1, fabric-1.20.1.
 # The last four use the worktrees ../zoetrope-1.21.1 and ../zoetrope-1.20.1, like test_jars.py. To test another copy
-# of the code, such as the last release, give its folder in SOURCE.
+# of the code, such as the last release, give its folder in SOURCE. To play with other mods, give a folder with their jars
+# in MODS. That doesn't work on 1.20.1, where the game has other names inside while it is being developed.
 #
 # It doesn't need a screen, but it does need Xvfb, ffmpeg and xdotool. The screenshots go in build/client-test/<name>.
 # Run one at a time: the clicks have to arrive in time.
@@ -45,11 +47,16 @@ export JAVA_HOME="$home"
 export CLIENT_TEST_HERE="$here" CLIENT_TEST_FAMILY="$family" CLIENT_TEST_LOADER="$loader"
 export CLIENT_TEST_OUT="$root/build/client-test/$name"
 [ "$CLIENT_TEST_MODE" = all ] || CLIENT_TEST_OUT="$CLIENT_TEST_OUT-$CLIENT_TEST_MODE"
+[ -z "${MODS:-}" ] || CLIENT_TEST_OUT="$CLIENT_TEST_OUT-with-$(basename "$MODS")"
 mkdir -p "$root/build/client-test"
 exec 9> "$root/build/client-test/lock"
 flock -n 9 || { echo "Another client test is still running" >&2; exit 2; }
 rm -rf "$CLIENT_TEST_OUT"
 mkdir -p "$CLIENT_TEST_OUT/game/config"
+if [ -n "${MODS:-}" ]; then
+    mkdir "$CLIENT_TEST_OUT/game/mods"
+    cp "$MODS"/*.jar "$CLIENT_TEST_OUT/game/mods"
+fi
 
 # No questions, sounds or tutorials, and the same size for the buttons everywhere
 cat > "$CLIENT_TEST_OUT/game/options.txt" <<OPTIONS

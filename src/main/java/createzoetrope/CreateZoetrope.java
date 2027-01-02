@@ -24,6 +24,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
@@ -60,6 +61,13 @@ public class CreateZoetrope implements ModInitializer {
             .sound(SoundType.COPPER)
             .noOcclusion());
 
+    public static final ProjectionScreenBlock PROJECTION_SCREEN = block("projection_screen", ProjectionScreenBlock::new,
+        BlockBehaviour.Properties.of()
+            .mapColor(MapColor.WOOL)
+            .strength(0.8f)
+            .sound(SoundType.WOOL)
+            .noOcclusion());
+
     /** The game would list the items inside by itself, but the item has its own line for them. */
     public static final ZoetropeItem ZOETROPE_ITEM = item("zoetrope",
         properties -> new ZoetropeItem(ZOETROPE, properties.component(DataComponents.TOOLTIP_DISPLAY,
@@ -67,6 +75,9 @@ public class CreateZoetrope implements ModInitializer {
 
     public static final ProjectionLensItem PROJECTION_LENS_ITEM = item("projection_lens",
         properties -> new ProjectionLensItem(PROJECTION_LENS, properties));
+
+    public static final BlockItem PROJECTION_SCREEN_ITEM = item("projection_screen",
+        properties -> new BlockItem(PROJECTION_SCREEN, properties));
 
     public static final BlockEntityType<ZoetropeBlockEntity> ZOETROPE_BE =
         blockEntity("zoetrope", FabricBlockEntityTypeBuilder.create(ZoetropeBlockEntity::new, ZOETROPE));
@@ -81,6 +92,7 @@ public class CreateZoetrope implements ModInitializer {
         CreativeModeTabEvents.modifyOutputEvent(AllCreativeModeTabs.BASE_GROUP).register(output -> {
             output.accept(ZOETROPE_ITEM);
             output.accept(PROJECTION_LENS_ITEM);
+            output.accept(PROJECTION_SCREEN_ITEM);
         });
 
         PayloadTypeRegistry.serverboundPlay().register(SetPosePayload.TYPE, SetPosePayload.STREAM_CODEC);

@@ -84,6 +84,10 @@ public final class ClientTest implements Runnable {
                     coloredLight();
                     steadyLight();
                 }
+                case "screen" -> {
+                    drawMap();
+                    screens();
+                }
                 case "ponder" -> tooltipsAndPonder();
                 default -> play();
             }
@@ -115,6 +119,7 @@ public final class ClientTest implements Runnable {
         aims();
         coloredLight();
         steadyLight();
+        screens();
         goggles();
         tooltipsAndPonder();
         transparency();
@@ -464,6 +469,77 @@ public final class ClientTest implements Runnable {
         command("gamemode creative @a");
     }
 
+    /** A Projection Screen is built by hand, catches the picture, and shows it on both sides. */
+    private void screens() throws Exception {
+        command("gamemode survival @a");
+        command("clear @a");
+        command("fill 77 -60 130 83 -60 130 minecraft:stone");
+        BlockPos first = new BlockPos(80, DRUM, 130);
+        hold("createzoetrope:projection_screen 4");
+        double[] front = {80.5, GROUND, 132.5};
+        aim(front, new Vec3(80.5, DRUM, 130.5));
+        click(RIGHT);
+        check("a screen is placed by hand", () -> isScreen(first) && count("createzoetrope:projection_screen") == 3);
+        aim(front, new Vec3(80.9, DRUM + 0.5, 130.6));
+        shot("screen-next-one");
+        click(RIGHT);
+        check("another one goes beside it", () -> isScreen(first.east()));
+        click(RIGHT);
+        check("... and the next one beside that", () -> isScreen(first.east(2)));
+        aim(front, new Vec3(80.5, DRUM + 0.9, 130.6));
+        click(RIGHT);
+        check("... or on top", () -> isScreen(first.above()) && count("createzoetrope:projection_screen") == 0);
+        shot("screen-by-hand");
+
+        // Only red frames, so that the color shows whether the picture is there
+        command("gamemode spectator @a");
+        StringBuilder red = new StringBuilder("[");
+        for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++)
+            red.append(slot == 0 ? "" : ",").append(item(slot, "redstone_block"));
+        machine(80, 150, 5, red + "]");
+        command("setblock 82 " + DRUM + " 150 createzoetrope:projection_lens[facing=east]{ScrollValue:5}");
+        command("fill 94 -60 140 94 -50 160 minecraft:gray_concrete");
+        BlockPos lens = new BlockPos(82, DRUM, 150);
+        until("the picture on the wall", () -> lens(lens) != null && lens(lens).getWallDistance() == 12);
+        command("fill 88 " + DRUM + " 148 88 " + (DRUM + 4) + " 152 createzoetrope:projection_screen[axis=x]");
+        check("a screen catches the picture before the wall does", () -> lens(lens).getWallDistance() == 6 && lens(lens).isOnScreen());
+        Vec3 middle = new Vec3(88.5, DRUM + 2.5, 150.5);
+        double[][] sides = {{81, GROUND + 3, 156}, {93, GROUND + 3, 154}};
+        for (int i = 0; i < 2; i++) {
+            String name = i == 0 ? "screen-front" : "screen-back";
+            aim(sides[i], middle);
+            sleep(1000);
+            shot(name);
+            double redness = redness(name, 620, 340, 40, 40);
+            check("the picture is on the " + (i == 0 ? "front" : "back") + " (" + Math.round(redness) + " more red)", () -> redness > 50);
+        }
+
+        machine(80, 170, 5, items());
+        command("setblock 82 " + DRUM + " 170 createzoetrope:projection_lens[facing=east]{ScrollValue:5}");
+        command("fill 88 " + DRUM + " 167 88 " + (DRUM + 5) + " 173 createzoetrope:projection_screen[axis=x]");
+        machine(80, 180, 5, items());
+        command("setblock 82 " + DRUM + " 180 createzoetrope:projection_lens[facing=east]{ScrollValue:3}");
+        command("setblock 83 " + DRUM + " 180 minecraft:blue_stained_glass");
+        command("fill 86 " + DRUM + " 179 86 " + (DRUM + 2) + " 181 createzoetrope:projection_screen[axis=x]");
+        aim(new double[] {79, GROUND + 4, 175.5}, new Vec3(88, DRUM + 2, 174.5));
+        sleep(1500);
+        series("screens-front", 12, 1);
+        aim(new double[] {97, GROUND + 4, 175.5}, new Vec3(88, DRUM + 2, 174.5));
+        sleep(1500);
+        series("screens-back", 12, 1);
+
+        command("gamemode creative @a");
+        command("item replace entity @a armor.head with create:goggles");
+        aim(new double[] {91.5, GROUND, 170.5}, new Vec3(88.5, DRUM + 1.5, 171.5));
+        sleep(1500);
+        shot("goggles-screen");
+        command("item replace entity @a armor.head with minecraft:air");
+    }
+
+    private boolean isScreen(BlockPos pos) {
+        return blockName(pos).equals("createzoetrope:projection_screen");
+    }
+
     private void goggles() throws Exception {
         command("item replace entity @a armor.head with create:goggles");
         lookAtDrum(20, 16);
@@ -481,11 +557,13 @@ public final class ClientTest implements Runnable {
         stand(0.5, GROUND, 20.5, 0, 20);
         command("item replace entity @a hotbar.0 with createzoetrope:zoetrope");
         command("item replace entity @a hotbar.1 with createzoetrope:projection_lens");
-        until("the items", () -> count("createzoetrope:projection_lens") == 1);
+        command("item replace entity @a hotbar.2 with createzoetrope:projection_screen");
+        until("the items", () -> count("createzoetrope:projection_screen") == 1);
         type("e");
         check("the inventory opens", () -> screenIs("InventoryScreen"));
-        for (int slot = 0; slot < 2; slot++) {
-            String name = slot == 0 ? "zoetrope" : "lens";
+        String[] names = {"zoetrope", "lens", "screen"};
+        for (int slot = 0; slot < names.length; slot++) {
+            String name = names[slot];
             mouse(248 + 18 * slot, 247);
             sleep(500);
             shot("tooltip-" + name);
@@ -506,6 +584,17 @@ public final class ClientTest implements Runnable {
         series("ponder-lens", 16, 0.4);
         client(() -> Game.closeScreen(mc));
         until("the scenes to close", () -> Game.screen(mc) == null);
+
+        type("e");
+        until("the inventory", () -> screenIs("InventoryScreen"));
+        mouse(284, 247);
+        xdotool("keydown", "w");
+        check("... and the Projection Screen", () -> screenIs("PonderUI"));
+        xdotool("keyup", "w");
+        mouse(10, 10);
+        series("ponder-screen", 16, 0.5);
+        client(() -> Game.closeScreen(mc));
+        until("the scene to close", () -> Game.screen(mc) == null);
     }
 
     /** Looking at a drum used to crash 26.3 with this on. Breaking one draws something else again. */
@@ -704,6 +793,16 @@ public final class ClientTest implements Runnable {
                 for (int shift = 0; shift < 24; shift += 8)
                     total += image.getRGB(x, y) >> shift & 255;
         return total / 3.0 / (width * height);
+    }
+
+    /** How much more red than blue an area is on average, up to 255. */
+    private double redness(String name, int left, int top, int width, int height) throws Exception {
+        BufferedImage image = ImageIO.read(out.resolve(name + ".png").toFile());
+        long total = 0;
+        for (int x = left; x < left + width; x++)
+            for (int y = top; y < top + height; y++)
+                total += (image.getRGB(x, y) >> 16 & 255) - (image.getRGB(x, y) & 255);
+        return total / (double) (width * height);
     }
 
     /** Several pictures in a row, so many a second, next to each other in one file. */

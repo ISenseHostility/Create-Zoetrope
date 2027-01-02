@@ -11,6 +11,7 @@ import com.zurrtum.create.content.equipment.toolbox.ToolboxBlockEntity;
 import com.zurrtum.create.content.kinetics.motor.CreativeMotorBlock;
 import com.zurrtum.create.content.logistics.box.PackageItem;
 import com.zurrtum.create.content.logistics.funnel.FunnelBlock;
+import com.zurrtum.create.foundation.utility.BlockHelper;
 
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -53,10 +54,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -678,9 +683,135 @@ public class ZoetropeTests {
         helper.succeed();
     }
 
+    // The screen
+
     @GameTest(structure = STRUCTURE, maxTicks = 100)
-    public void bothBlocksCanBeCrafted(GameTestHelper helper) {
-        for (String name : List.of("zoetrope", "projection_lens")) {
+    public void aScreenCatchesOnlyTheLightThatGoesStraightThroughIt(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(0, 3, 4);
+        helper.setBlock(pos, CreateZoetrope.PROJECTION_LENS.defaultBlockState().setValue(ProjectionLensBlock.FACING, Direction.EAST));
+        helper.setBlock(pos.east(3), screen(Direction.Axis.Z));
+        helper.setBlock(pos.east(5), screen(Direction.Axis.X));
+        helper.setBlock(pos.east(7), Blocks.STONE);
+        ProjectionLensBlockEntity lens = helper.getBlockEntity(pos, ProjectionLensBlockEntity.class);
+        helper.assertTrue(lens.findWall() == 5, "expected the screen 5 blocks away, got " + lens.findWall());
+        helper.setBlock(pos.east(5), Blocks.AIR);
+        helper.assertTrue(lens.findWall() == 7, "expected the wall 7 blocks away, got " + lens.findWall());
+        for (LensAim aim : List.of(LensAim.UP, LensAim.DOWN)) {
+            BlockPos above = CENTER.relative(aim.bend(Direction.EAST));
+            helper.setBlock(above, screen(Direction.Axis.X));
+            int distance = aimedLens(helper, aim).findWall();
+            helper.assertTrue(distance != 1, "a screen caught the light along its edge, aimed " + aim);
+            helper.setBlock(above, Blocks.AIR);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void screensSideBySideJoinUp(GameTestHelper helper) {
+        for (BlockPos pos : List.of(CENTER, CENTER.above(), CENTER.south()))
+            helper.setBlock(pos, screen(Direction.Axis.X));
+        // One in front, and one that hangs the other way
+        helper.setBlock(CENTER.east(), screen(Direction.Axis.X));
+        helper.setBlock(CENTER.north(), screen(Direction.Axis.Z));
+        assertJoined(helper, CENTER, Direction.UP, Direction.SOUTH);
+        assertJoined(helper, CENTER.above(), Direction.DOWN);
+        assertJoined(helper, CENTER.south(), Direction.NORTH);
+        assertJoined(helper, CENTER.east());
+        assertJoined(helper, CENTER.north());
+        helper.setBlock(CENTER.above(), Blocks.AIR);
+        assertJoined(helper, CENTER, Direction.SOUTH);
+
+        // Create's schematics turn blocks without letting them look at each other
+        BlockState corner = helper.getBlockState(CENTER);
+        BlockState turned = corner.rotate(Rotation.CLOCKWISE_90);
+        helper.assertTrue(turned == screen(Direction.Axis.Z).setValue(BlockStateProperties.WEST, true), "turned into " + turned);
+        helper.assertTrue(turned.rotate(Rotation.COUNTERCLOCKWISE_90) == corner, "did not turn back");
+        BlockState mirrored = corner.mirror(Mirror.LEFT_RIGHT);
+        helper.assertTrue(mirrored == screen(Direction.Axis.X).setValue(BlockStateProperties.NORTH, true), "mirrored into " + mirrored);
+        helper.succeed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void clickingAScreenWithAnotherOneMakesItBigger(GameTestHelper helper) {
+        helper.setBlock(CENTER, screen(Direction.Axis.Z));
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(CreateZoetrope.PROJECTION_SCREEN_ITEM, 4));
+        BlockPos pos = helper.absolutePos(CENTER);
+        Vec3 front = Vec3.atCenterOf(pos).add(0, 0, 0.1);
+        BlockHitResult right = new BlockHitResult(front.add(0.4, 0.1, 0), Direction.SOUTH, pos, false);
+        click(helper, player, right);
+        click(helper, player, right);
+        click(helper, player, new BlockHitResult(front.add(0.1, 0.4, 0), Direction.SOUTH, pos, false));
+        assertJoined(helper, CENTER, Direction.EAST, Direction.UP);
+        assertJoined(helper, CENTER.east(), Direction.WEST, Direction.EAST);
+        assertJoined(helper, CENTER.east(2), Direction.WEST);
+        assertJoined(helper, CENTER.above(), Direction.DOWN);
+        helper.assertTrue(player.getMainHandItem().getCount() == 1, "should have used 3, has " + player.getMainHandItem().getCount() + " of 4 left");
+
+        // With something in the way, it goes on the next side instead
+        helper.setBlock(CENTER.east(3), Blocks.STONE);
+        click(helper, player, right);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "did not use the last one");
+        helper.assertTrue(helper.getBlockState(CENTER.east(3)).is(Blocks.STONE), "replaced a stone block");
+        helper.succeed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void aWrenchTurnsAScreen(GameTestHelper helper) {
+        helper.setBlock(CENTER, screen(Direction.Axis.Z));
+        helper.setBlock(CENTER.north(), screen(Direction.Axis.X));
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(AllItems.WRENCH));
+        BlockPos pos = helper.absolutePos(CENTER);
+        BlockHitResult front = new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0, 0.1), Direction.SOUTH, pos, false);
+        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, front));
+        helper.assertBlockProperty(CENTER, ProjectionScreenBlock.AXIS, Direction.Axis.X);
+        assertJoined(helper, CENTER, Direction.NORTH);
+        assertJoined(helper, CENTER.north(), Direction.SOUTH);
+        helper.succeed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void aBrokenScreenDropsItself(GameTestHelper helper) {
+        helper.setBlock(CENTER, screen(Direction.Axis.Z));
+        helper.getLevel().destroyBlock(helper.absolutePos(CENTER), true);
+        helper.assertTrue(onlyDrop(helper).is(CreateZoetrope.PROJECTION_SCREEN_ITEM), "dropped " + onlyDrop(helper));
+        helper.succeed();
+    }
+
+    private static BlockState screen(Direction.Axis axis) {
+        return CreateZoetrope.PROJECTION_SCREEN.defaultBlockState().setValue(ProjectionScreenBlock.AXIS, axis);
+    }
+
+    private static void assertJoined(GameTestHelper helper, BlockPos pos, Direction... sides) {
+        BlockState state = helper.getBlockState(pos);
+        helper.assertTrue(state.is(CreateZoetrope.PROJECTION_SCREEN), "no screen at " + pos + ", but " + state);
+        for (Direction side : Direction.values())
+            helper.assertTrue(state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side)) == List.of(sides).contains(side),
+                "wrong on the " + side + " side of " + pos + ": " + state);
+    }
+
+    // Schematics
+
+    /** The way Create's Schematicannon builds a block, and the way it does in creative. */
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void aSchematicKeepsThePosesButNeverTheItems(GameTestHelper helper) {
+        ZoetropeBlockEntity original = place(helper);
+        fill(helper);
+        CompoundTag data = BlockHelper.prepareBlockEntityData(helper.getLevel(), original.getBlockState(), original);
+        helper.setBlock(CENTER, Blocks.AIR);
+        BlockHelper.placeSchematicBlock(helper.getLevel(), CreateZoetrope.ZOETROPE.defaultBlockState(), helper.absolutePos(CENTER),
+            new ItemStack(CreateZoetrope.ZOETROPE_ITEM), data);
+        ZoetropeBlockEntity copy = helper.getBlockEntity(CENTER, ZoetropeBlockEntity.class);
+        helper.assertTrue(copy != original && copy.countFrames() == 0, "copied " + copy.countFrames() + " items");
+        for (int slot = 0; slot < ZoetropeBlockEntity.SLOTS; slot++)
+            helper.assertTrue(copy.getPose(slot).equals(samplePose(slot)), "lost the pose of slot " + slot);
+        helper.startSequence().thenExecuteAfter(2, () -> assertFootprint(helper, true)).thenSucceed();
+    }
+
+    @GameTest(structure = STRUCTURE, maxTicks = 100)
+    public void everyBlockCanBeCrafted(GameTestHelper helper) {
+        for (String name : List.of("zoetrope", "projection_lens", "projection_screen")) {
             ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE, CreateZoetrope.id(name));
             Recipe<?> recipe = helper.getLevel().recipeAccess().byKey(key).map(RecipeHolder::value).orElse(null);
             helper.assertTrue(recipe != null, "the recipe for the " + name + " did not load");
@@ -778,7 +909,7 @@ public class ZoetropeTests {
     /** Ponder reads schematics as they are, without converting them from an older Minecraft version. */
     @GameTest(structure = STRUCTURE)
     public void ponderSchematicsMatchThisVersion(GameTestHelper helper) throws IOException {
-        for (String name : List.of("zoetrope", "projection_lens")) {
+        for (String name : List.of("zoetrope", "projection_lens", "projection_screen")) {
             StructureTemplate schematic = new StructureTemplate();
             try (InputStream file = CreateZoetrope.class.getResourceAsStream("/assets/createzoetrope/ponder/" + name + ".nbt")) {
                 schematic.load(BuiltInRegistries.BLOCK, NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()));
@@ -788,6 +919,9 @@ public class ZoetropeTests {
                 int found = schematic.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), block).size();
                 helper.assertTrue(found >= expected, name + ".nbt has only " + found + " of " + block);
             }
+            // Ponder leaves out whatever the scene puts higher up than what is in the schematic
+            int screens = schematic.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), CreateZoetrope.PROJECTION_SCREEN).size();
+            helper.assertTrue(screens == (name.equals("projection_screen") ? 25 : 0), name + ".nbt has " + screens + " screens");
         }
         helper.succeed();
     }

@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import createzoetrope.FrameLayout;
 import createzoetrope.LensAim;
 import createzoetrope.ProjectionLensBlockEntity;
+import createzoetrope.ProjectionScreenBlock;
 import createzoetrope.ZoetropeBlockEntity;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -33,6 +34,7 @@ public class ProjectionLensRenderer
     private static final float PICTURE_OFFSET = 0.04f;
     /** How thick the picture is. Not quite flat, or the faces of a block would flicker. */
     private static final float FLATNESS = 0.01f;
+    private static final float SCREEN_THICKNESS = 2 * ProjectionScreenBlock.HALF_THICKNESS;
     /** The room left around the frames, compared to a frame of about half a block. */
     private static final float MARGIN = 0.05f;
 
@@ -84,7 +86,8 @@ public class ProjectionLensRenderer
         state.aim = lens.getAim();
         state.color = lens.getLightColor();
         state.size = lens.getSize();
-        state.wall = lens.getWallDistance() - 0.5f;
+        state.onScreen = lens.isOnScreen();
+        state.wall = lens.getWallDistance() - (state.onScreen ? ProjectionScreenBlock.HALF_THICKNESS : 0.5f);
 
         // Fit all of the frames, not just this one, so that the size stays steady while it plays
         int shown = FrameLayout.slotFacing(lens.getFacing(), ZoetropeRenderer.drumAngle(zoetrope, true));
@@ -121,6 +124,8 @@ public class ProjectionLensRenderer
             bottom = -state.size / 2;
         }
         float[][] picture = corners(state.size / 2, bottom, bottom + state.size, state.wall - GLOW_OFFSET);
+        float[][] behind = !state.onScreen ? null
+            : corners(state.size / 2, bottom, bottom + state.size, state.wall + SCREEN_THICKNESS + GLOW_OFFSET);
         // The lit glass hides the blue pane of the block, which would otherwise tint it
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(),
             (pose, buffer) -> quad(pose, buffer, state.color, glass[0], glass[1], glass[2], glass[3], GLASS_ALPHA, GLASS_ALPHA));
@@ -128,21 +133,34 @@ public class ProjectionLensRenderer
         // maps and water, but these quads don't. It goes after the picture (order 1), or its haze over a map
         // would come and go.
         collector.order(1).submitCustomGeometry(poseStack, RenderTypes.debugQuads(),
-            (pose, buffer) -> drawBeam(pose, buffer, state.color, glass, picture));
+            (pose, buffer) -> drawBeam(pose, buffer, state.color, glass, picture, behind));
         if (state.picture == null)
             return;
-        poseStack.translate(0, bottom + state.space / 2 * state.scale, state.wall - PICTURE_OFFSET);
-        poseStack.last().rotate(Axis.YP.rotationDegrees(180));
+        poseStack.translate(0, bottom + state.space / 2 * state.scale, 0);
+        submitPicture(state, poseStack, collector, state.wall - PICTURE_OFFSET, 180);
+        // The right way round for whoever stands behind the screen, instead of mirrored
+        if (state.onScreen)
+            submitPicture(state, poseStack, collector, state.wall + SCREEN_THICKNESS + PICTURE_OFFSET, 0);
+    }
+
+    private static void submitPicture(State state, PoseStack poseStack, SubmitNodeCollector collector, float distance,
+                                      float angle) {
+        poseStack.pushPose();
+        poseStack.translate(0, 0, distance);
+        poseStack.last().rotate(Axis.YP.rotationDegrees(angle));
         poseStack.scale(state.scale, state.scale, FLATNESS);
         state.picture.submit(poseStack, collector, LightCoordsUtil.FULL_BRIGHT);
+        poseStack.popPose();
     }
 
     private static void drawBeam(PoseStack.Pose pose, VertexConsumer buffer, int color, float[][] glass,
-                                 float[][] picture) {
+                                 float[][] picture, float @Nullable [][] behind) {
         boolean plain = color == ProjectionLensBlockEntity.PLAIN_LIGHT;
         int glowAlpha = plain ? GLOW_ALPHA : COLORED_GLOW_ALPHA;
         int beamAlpha = plain ? BEAM_ALPHA : COLORED_BEAM_ALPHA;
         quad(pose, buffer, color, picture[0], picture[1], picture[2], picture[3], glowAlpha, glowAlpha);
+        if (behind != null)
+            quad(pose, buffer, color, behind[0], behind[1], behind[2], behind[3], glowAlpha, glowAlpha);
         for (int i = 0; i < 4; i++) {
             int next = (i + 1) % 4;
             quad(pose, buffer, color, glass[i], glass[next], picture[next], picture[i], beamAlpha, BEAM_END_ALPHA);
@@ -165,6 +183,7 @@ public class ProjectionLensRenderer
 
     public static class State extends BlockEntityRenderState {
         private boolean projecting;
+        private boolean onScreen;
         private float angle;
         private LensAim aim;
         private int color;

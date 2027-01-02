@@ -246,6 +246,13 @@ public class ZoetropeBlockEntity extends KineticBlockEntity implements Clipboard
         writePoses(output);
     }
 
+    /** What Create's schematics keep: the poses, but not the items, or building one would copy them. */
+    @Override
+    public void writeSafe(ValueOutput output) {
+        super.writeSafe(output);
+        writePoses(output);
+    }
+
     private void writePoses(ValueOutput output) {
         output.store("Poses", FramePose.CODEC.listOf(), Arrays.asList(poses));
     }

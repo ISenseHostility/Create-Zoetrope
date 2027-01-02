@@ -43,6 +43,7 @@ public class CreateZoetropeClient implements ClientModInitializer {
 
         addTooltip(CreateZoetrope.ZOETROPE_ITEM);
         addTooltip(CreateZoetrope.PROJECTION_LENS_ITEM);
+        addTooltip(CreateZoetrope.PROJECTION_SCREEN_ITEM);
         PonderIndex.addPlugin(new ZoetropePonderPlugin());
 
         ZoetropeBlock.poseScreen = PoseScreen::open;

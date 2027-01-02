@@ -96,3 +96,21 @@ for y in range(1, 7):
     for z in range(1, 8):
         projecting.put(8, y, z, "minecraft:gray_concrete")
 projecting.save("projection_lens.nbt")
+
+# The scene starts with a smaller screen, and then makes it as big as this
+screening = Schematic(9, 7, 9, plate=9)
+screening.put(2, 1, 4, "create:gearbox", axis="x")
+for z in (5, 6, 7, 8):
+    screening.put(2, 1, z, "create:shaft", axis="z")
+screening.zoetrope(2, 2, 4, bounce())
+screening.put(4, 1, 4, "create:andesite_casing")
+screening.put(4, 2, 4, "createzoetrope:projection_lens", {"id": "createzoetrope:projection_lens", "ScrollValue": 3},
+              facing="east")
+for z in range(2, 7):
+    screening.put(7, 1, z, "minecraft:dark_oak_planks")
+for y in range(2, 7):
+    for z in range(2, 7):
+        joined = {"down": y > 2, "up": y < 6, "north": z > 2, "south": z < 6, "east": False, "west": False}
+        screening.put(7, y, z, "createzoetrope:projection_screen", axis="x",
+                      **{side: "true" if joins else "false" for side, joins in joined.items()})
+screening.save("projection_screen.nbt")
