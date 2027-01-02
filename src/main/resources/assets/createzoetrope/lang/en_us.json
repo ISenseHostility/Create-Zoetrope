@@ -39,6 +39,14 @@
   "block.createzoetrope.projection_lens.tooltip.behaviour4": "Aims the picture at the _ceiling_, the _floor_ or the _wall_.",
   "block.createzoetrope.projection_lens.tooltip.condition5": "When Behind Stained Glass",
   "block.createzoetrope.projection_lens.tooltip.behaviour5": "_Stained glass_ right in front of the lens gives its light that _color_.",
+  "block.createzoetrope.projection_screen": "Projection Screen",
+  "block.createzoetrope.projection_screen.tooltip.summary": "A white cloth that catches the picture of a _Projection Lens_, wherever there is no wall.",
+  "block.createzoetrope.projection_screen.tooltip.condition1": "When Across the Light of a Lens",
+  "block.createzoetrope.projection_screen.tooltip.behaviour1": "Shows the picture on _both sides_. It only catches light that comes from straight ahead.",
+  "block.createzoetrope.projection_screen.tooltip.condition2": "When R-Clicked with another Screen",
+  "block.createzoetrope.projection_screen.tooltip.behaviour2": "Places it _next to this one_, on the side you clicked. Together, they form _one big screen_.",
+  "block.createzoetrope.projection_screen.tooltip.condition3": "When R-Clicked with a Wrench",
+  "block.createzoetrope.projection_screen.tooltip.behaviour3": "_Turns_ it a quarter.",
   "createzoetrope.lens.size": "Picture Size",
   "createzoetrope.goggles.lens": "Projection Lens:",
   "createzoetrope.goggles.lens.size": "Picture: %s x %s blocks",
@@ -58,5 +66,10 @@
   "createzoetrope.ponder.projection_lens.text_2": "The animation plays on the first solid wall in front of it, up to %1$s blocks away",
   "createzoetrope.ponder.projection_lens.text_3": "Use the value panel on top of the Lens to change the size of the picture",
   "createzoetrope.ponder.projection_lens.text_4": "Stained Glass right in front of the Lens gives the light its color",
-  "createzoetrope.ponder.projection_lens.text_5": "Right-click a side of the Lens with a Wrench to aim it at the ceiling or the floor instead"
+  "createzoetrope.ponder.projection_lens.text_5": "Right-click a side of the Lens with a Wrench to aim it at the ceiling or the floor instead",
+  "createzoetrope.ponder.projection_screen.header": "Showing an Animation on a Projection Screen",
+  "createzoetrope.ponder.projection_screen.text_1": "A Projection Lens doesn't need a wall. A Projection Screen across its light catches the picture, too",
+  "createzoetrope.ponder.projection_screen.text_2": "Right-click a Screen with another one to place it on that side. Together, they form one big screen",
+  "createzoetrope.ponder.projection_screen.text_3": "The picture starts level with the Lens, so that is where the bottom of the screen goes",
+  "createzoetrope.ponder.projection_screen.text_4": "It can be watched from both sides"
 }

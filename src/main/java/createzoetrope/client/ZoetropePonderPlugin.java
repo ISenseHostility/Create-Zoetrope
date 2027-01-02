@@ -18,8 +18,10 @@ public class ZoetropePonderPlugin implements PonderPlugin {
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
         ResourceLocation zoetrope = CreateZoetrope.ZOETROPE.getId();
         ResourceLocation lens = CreateZoetrope.PROJECTION_LENS.getId();
+        ResourceLocation screen = CreateZoetrope.PROJECTION_SCREEN.getId();
         helper.addStoryBoard(zoetrope, "zoetrope", ZoetropeScenes::animating, AllCreatePonderTags.KINETIC_APPLIANCES);
         helper.forComponents(zoetrope, lens).addStoryBoard("projection_lens", ZoetropeScenes::projecting);
+        helper.forComponents(screen, lens).addStoryBoard("projection_screen", ZoetropeScenes::screening);
     }
 
     @Override

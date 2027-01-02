@@ -39,6 +39,7 @@ public class CreateZoetropeClient {
         event.enqueueWork(() -> {
             addTooltip(CreateZoetrope.ZOETROPE_ITEM.get());
             addTooltip(CreateZoetrope.PROJECTION_LENS_ITEM.get());
+            addTooltip(CreateZoetrope.PROJECTION_SCREEN_ITEM.get());
             PonderIndex.addPlugin(new ZoetropePonderPlugin());
         });
     }

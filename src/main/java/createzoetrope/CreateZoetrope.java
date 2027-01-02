@@ -13,6 +13,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.WorldlyContainerHolder;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -75,6 +76,15 @@ public class CreateZoetrope {
         BLOCK_ENTITIES.register("projection_lens",
             () -> BlockEntityType.Builder.of(ProjectionLensBlockEntity::new, PROJECTION_LENS.get()).build(null));
 
+    public static final DeferredBlock<ProjectionScreenBlock> PROJECTION_SCREEN = BLOCKS.register("projection_screen",
+        () -> new ProjectionScreenBlock(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.WOOL)
+            .strength(0.8f)
+            .sound(SoundType.WOOL)
+            .noOcclusion()));
+
+    public static final DeferredItem<BlockItem> PROJECTION_SCREEN_ITEM = ITEMS.registerSimpleBlockItem(PROJECTION_SCREEN);
+
     /** How each frame is posed. The items themselves use the vanilla container component. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<FramePose>>> POSES =
         COMPONENTS.registerComponentType("poses", builder -> builder
@@ -117,6 +127,7 @@ public class CreateZoetrope {
         if (event.getTabKey().equals(AllCreativeModeTabs.BASE_CREATIVE_TAB.getKey())) {
             event.accept(ZOETROPE_ITEM);
             event.accept(PROJECTION_LENS_ITEM);
+            event.accept(PROJECTION_SCREEN_ITEM);
         }
     }
 

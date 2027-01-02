@@ -9,6 +9,7 @@ import createzoetrope.FramePose;
 import createzoetrope.LensAim;
 import createzoetrope.ProjectionLensBlock;
 import createzoetrope.ProjectionLensBlockEntity;
+import createzoetrope.ProjectionScreenBlock;
 import createzoetrope.ZoetropeBlock;
 import createzoetrope.ZoetropeBlockEntity;
 import net.createmod.catnip.math.Pointing;
@@ -21,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -202,5 +204,85 @@ public final class ZoetropeScenes {
         scene.idle(100);
         scene.markAsFinished();
         scene.idle(60);
+    }
+
+    public static void screening(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("projection_screen", "Showing an Animation on a Projection Screen");
+        scene.configureBasePlate(0, 0, 9);
+        scene.scaleSceneView(0.75f);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos drum = util.grid().at(2, 2, 4);
+        BlockPos lens = util.grid().at(4, 2, 4);
+        Selection shafts = util.select().fromTo(2, 1, 4, 2, 1, 8);
+        ItemStack screen = new ItemStack(CreateZoetrope.PROJECTION_SCREEN_ITEM.get());
+
+        scene.world().setKineticSpeed(shafts, 40);
+        scene.world().setKineticSpeed(util.select().position(drum), 40);
+        scene.world().showSection(shafts, Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(1, 2, 3, 3, 2, 5), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(4, 1, 4, 4, 2, 4), Direction.WEST);
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 1, 6), Direction.DOWN);
+        scene.idle(20);
+
+        putUpScreen(scene, util, 3);
+        scene.world().showSection(util.select().fromTo(7, 2, 3, 7, 4, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.world().modifyBlock(drum, state -> state.setValue(ZoetropeBlock.POWERED, true), false);
+        scene.idle(10);
+        scene.overlay().showText(90)
+            .text("A Projection Lens doesn't need a wall. A Projection Screen across its light catches the picture, too")
+            .pointAt(util.vector().of(7.4, 3.5, 4.5))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(util.vector().of(7.4, 4.5, 3.3), Pointing.DOWN, 50).rightClick().withItem(screen);
+        scene.overlay().showText(80)
+            .text("Right-click a Screen with another one to place it on that side. Together, they form one big screen")
+            .pointAt(util.vector().of(7.4, 4.2, 3.5))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(30);
+        putUpScreen(scene, util, 5);
+        scene.world().showSection(util.select().fromTo(7, 2, 2, 7, 6, 2), Direction.SOUTH);
+        scene.world().showSection(util.select().fromTo(7, 2, 6, 7, 6, 6), Direction.NORTH);
+        scene.world().showSection(util.select().fromTo(7, 5, 3, 7, 6, 5), Direction.DOWN);
+        scene.idle(20);
+        scene.world().modifyBlockEntity(lens, ProjectionLensBlockEntity.class, entity -> entity.setSize(5));
+        scene.idle(40);
+
+        scene.overlay().showText(80)
+            .text("The picture starts level with the Lens, so that is where the bottom of the screen goes")
+            .pointAt(util.vector().of(7.4, 2.1, 4.5))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(90);
+
+        scene.rotateCameraY(150);
+        scene.idle(30);
+        scene.overlay().showText(80)
+            .text("It can be watched from both sides")
+            .pointAt(util.vector().of(7.6, 4.5, 4.5))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+        scene.markAsFinished();
+        scene.idle(40);
+    }
+
+    /** So many blocks wide and high, in the middle of the stage. Ponder doesn't join up blocks by itself. */
+    private static void putUpScreen(CreateSceneBuilder scene, SceneBuildingUtil util, int size) {
+        int first = 4 - size / 2;
+        int last = 4 + size / 2;
+        for (int y = 2; y < 2 + size; y++)
+            for (int z = first; z <= last; z++)
+                scene.world().setBlock(util.grid().at(7, y, z), CreateZoetrope.PROJECTION_SCREEN.get().defaultBlockState()
+                    .setValue(ProjectionScreenBlock.AXIS, Direction.Axis.X)
+                    .setValue(BlockStateProperties.DOWN, y > 2).setValue(BlockStateProperties.UP, y < 1 + size)
+                    .setValue(BlockStateProperties.NORTH, z > first).setValue(BlockStateProperties.SOUTH, z < last), false);
     }
 }
