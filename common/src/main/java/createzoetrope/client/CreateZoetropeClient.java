@@ -37,6 +37,7 @@ public final class CreateZoetropeClient {
         BlockEntityRenderers.register(CreateZoetrope.PROJECTION_LENS_BE.get(), ProjectionLensRenderer::new);
         addTooltip(CreateZoetrope.ZOETROPE_ITEM.get());
         addTooltip(CreateZoetrope.PROJECTION_LENS_ITEM.get());
+        addTooltip(CreateZoetrope.PROJECTION_SCREEN_ITEM.get());
         PonderIndex.addPlugin(new ZoetropePonderPlugin());
     }
 

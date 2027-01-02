@@ -1,0 +1,97 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/cloth"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "up": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/top"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "down": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/bottom"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "west": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/left"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "east": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/right"
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/cloth",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "up": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/top",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "down": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/bottom",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "north": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "south": "false"
+      },
+      "apply": {
+        "model": "createzoetrope:block/projection_screen/right",
+        "y": 90
+      }
+    }
+  ]
+}

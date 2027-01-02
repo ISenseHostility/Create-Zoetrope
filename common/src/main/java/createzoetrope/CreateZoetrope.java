@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ItemLike;
@@ -57,6 +58,16 @@ public final class CreateZoetrope {
         Platform.INSTANCE.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, "projection_lens",
             () -> BlockEntityType.Builder.of(ProjectionLensBlockEntity::new, PROJECTION_LENS.get()).build(null));
 
+    public static final Supplier<ProjectionScreenBlock> PROJECTION_SCREEN = Platform.INSTANCE.register(BuiltInRegistries.BLOCK,
+        "projection_screen", () -> new ProjectionScreenBlock(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.WOOL)
+            .strength(0.8f)
+            .sound(SoundType.WOOL)
+            .noOcclusion()));
+
+    public static final Supplier<BlockItem> PROJECTION_SCREEN_ITEM = Platform.INSTANCE.register(BuiltInRegistries.ITEM,
+        "projection_screen", () -> new BlockItem(PROJECTION_SCREEN.get(), new Item.Properties()));
+
     private CreateZoetrope() {
     }
 
@@ -72,6 +83,7 @@ public final class CreateZoetrope {
     public static void fillCreativeTab(Consumer<ItemLike> tab) {
         tab.accept(ZOETROPE_ITEM.get());
         tab.accept(PROJECTION_LENS_ITEM.get());
+        tab.accept(PROJECTION_SCREEN_ITEM.get());
     }
 
     public static ResourceLocation id(String path) {

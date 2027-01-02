@@ -10,6 +10,7 @@ import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRender
 import createzoetrope.FrameLayout;
 import createzoetrope.LensAim;
 import createzoetrope.ProjectionLensBlockEntity;
+import createzoetrope.ProjectionScreenBlock;
 import createzoetrope.ZoetropeBlockEntity;
 import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.renderer.LightTexture;
@@ -29,6 +30,7 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
     private static final float PICTURE_OFFSET = 0.04f;
     /** How thick the picture is. Not quite flat, or the faces of a block would flicker. */
     private static final float FLATNESS = 0.01f;
+    private static final float SCREEN_THICKNESS = 2 * ProjectionScreenBlock.HALF_THICKNESS;
     /** The room left around the frames, compared to a frame of about half a block. */
     private static final float MARGIN = 0.05f;
 
@@ -66,7 +68,9 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
         if (zoetrope == null || !zoetrope.isStrobing() || lens.getWallDistance() == 0)
             return;
         float size = lens.getSize();
-        float wall = lens.getWallDistance() - 0.5f;
+        boolean onScreen = lens.isOnScreen();
+        float wall = lens.getWallDistance() - (onScreen ? ProjectionScreenBlock.HALF_THICKNESS : 0.5f);
+        float behind = wall + SCREEN_THICKNESS;
 
         poseStack.pushPose();
         poseStack.translate(0.5, 0, 0.5);
@@ -85,13 +89,17 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
             bottom = -size / 2;
         }
         renderLight(poseStack.last(), lightBuffer(buffers), lens.getLightColor(), glass,
-            corners(size / 2, bottom, bottom + size, wall - GLOW_OFFSET));
-        renderPicture(zoetrope, lens.getFacing(), size, bottom, wall, poseStack, buffers);
+            corners(size / 2, bottom, bottom + size, wall - GLOW_OFFSET),
+            onScreen ? corners(size / 2, bottom, bottom + size, behind + GLOW_OFFSET) : null);
+        renderPicture(zoetrope, lens.getFacing(), size, bottom, wall - PICTURE_OFFSET, 180, poseStack, buffers);
+        // The right way round for whoever stands behind the screen, instead of mirrored
+        if (onScreen)
+            renderPicture(zoetrope, lens.getFacing(), size, bottom, behind + PICTURE_OFFSET, 0, poseStack, buffers);
         poseStack.popPose();
     }
 
-    private static void renderPicture(ZoetropeBlockEntity zoetrope, Direction side, float size, float bottom, float wall,
-                                      PoseStack poseStack, MultiBufferSource buffers) {
+    private static void renderPicture(ZoetropeBlockEntity zoetrope, Direction side, float size, float bottom, float distance,
+                                      float angle, PoseStack poseStack, MultiBufferSource buffers) {
         int slot = FrameLayout.slotFacing(side, ZoetropeRenderer.drumAngle(zoetrope, true));
         if (zoetrope.getFrame(slot).isEmpty())
             return;
@@ -106,12 +114,14 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
             highest = Math.max(highest, zoetrope.getPose(i).height());
         }
         float scale = size / (space + highest / 16f);
-        poseStack.translate(0, bottom + space / 2 * scale, wall - PICTURE_OFFSET);
-        poseStack.mulPose(Axis.YP.rotationDegrees(180));
+        poseStack.pushPose();
+        poseStack.translate(0, bottom + space / 2 * scale, distance);
+        poseStack.mulPose(Axis.YP.rotationDegrees(angle));
         // Without the normals: this version doesn't shorten them again, and cut off that much, they would make the picture
         // brighter or darker with every move of the camera
         poseStack.last().pose().scale(scale, scale, FLATNESS);
         FrameRenderer.render(zoetrope, slot, poseStack, buffers, LightTexture.FULL_BRIGHT);
+        poseStack.popPose();
     }
 
     /** Ponder draws this before the wall, which would then cover the light, so there it has to go in last. */
@@ -121,11 +131,13 @@ public class ProjectionLensRenderer extends SafeBlockEntityRenderer<ProjectionLe
     }
 
     private static void renderLight(PoseStack.Pose pose, VertexConsumer buffer, int color, float[][] glass,
-                                    float[][] picture) {
+                                    float[][] picture, float[][] behind) {
         boolean plain = color == ProjectionLensBlockEntity.PLAIN_LIGHT;
         int glowAlpha = plain ? GLOW_ALPHA : COLORED_GLOW_ALPHA;
         int beamAlpha = plain ? BEAM_ALPHA : COLORED_BEAM_ALPHA;
         quad(pose, buffer, color, picture[0], picture[1], picture[2], picture[3], glowAlpha, glowAlpha);
+        if (behind != null)
+            quad(pose, buffer, color, behind[0], behind[1], behind[2], behind[3], glowAlpha, glowAlpha);
         quad(pose, buffer, color, glass[0], glass[1], glass[2], glass[3], 160, 160);
         for (int i = 0; i < 4; i++) {
             int next = (i + 1) % 4;
