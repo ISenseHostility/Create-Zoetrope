@@ -639,6 +639,31 @@
     paint: (x, y, c) => (x === 0 || y === 0 || x === 9 || y === 9 ? c : x + y === 6 || x + y === 7 || x + y === 12 ? '#e6f7f8' : '#5f7f92'),
   });
 
+  S.stick = () => shaded([
+    '.......ww.',
+    '......www.',
+    '.....www..',
+    '....www...',
+    '...www....',
+    '..www.....',
+    '.www......',
+    '.ww.......',
+  ], { w: { fill: C.wood, light: C.woodLight, dark: C.woodDark } });
+
+  S.whiteWool = () => bevel(10, 10, () => true, {
+    fill: '#e4e2da', light: '#ffffff', dark: '#b9b5ab', outline: C.ink,
+    paint: (x, y, c) => (x > 0 && y > 0 && x < 9 && y < 9 && (x * 3 + y * 5) % 7 === 0 ? '#cfcbc0' : c),
+  });
+
+  /** The Projection Screen from the front: a white cloth in a dark wooden frame. */
+  S.screen = () => bevel(20, 17, () => true, {
+    fill: C.woodDark, light: C.wood, dark: C.woodDeep, outline: C.ink,
+    paint: (x, y, c) => (x < 2 || y < 2 || x > 17 || y > 14 ? c : (x * 3 + y * 5) % 11 === 0 ? '#d8d4c9' : '#f4f2ea'),
+  });
+
+  /** The number on a stack of six. */
+  S.six = () => mask(['###', '#..', '###', '#.#', '###'], { fill: C.cream, light: C.cream, dark: C.cream, outline: C.ink });
+
   /** A lever, switched on, with its spark of redstone. */
   S.lever = () => shaded([
     '....RR.',

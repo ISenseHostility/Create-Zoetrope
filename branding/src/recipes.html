@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="lib/base.css">
 <script src="lib/pixel.js"></script>
 <style>
-  #art { width: 1600px; height: 496px; }
+  #art { width: 1600px; height: 944px; }
   .name { position: absolute; top: 26px; }
   .wordmark { font-size: 68px; --o: 5px; }
 </style>
@@ -16,17 +16,19 @@
   <div class="layer">
     <div class="name wordmark" style="left:64px"><span class="back">Zoetrope</span><span class="front"><i class="brass">Zoetrope</i></span></div>
     <div class="name wordmark" style="left:864px"><span class="back">Projection Lens</span><span class="front"><i class="brass">Projection Lens</i></span></div>
+    <div class="name wordmark" style="left:464px; top:488px"><span class="back">Projection Screen</span><span class="front"><i class="brass">Projection Screen</i></span></div>
   </div>
 </div>
 <script>
   const { C, px, rect, vGradient, glow, draw, S, turntable, frame, hop, loop, sway, glint, show } = PX;
-  const W = 200, H = 62, SCALE = 8;
+  const W = 200, H = 118, SCALE = 8;
 
   show(W, H, SCALE, (c) => {
     vGradient(c, 0, 0, W, H, [C.w3, C.w2, C.w1]);
     frame(c, W, H, 3, C.ink, null);
     for (let x = 2; x < W - 2; x++) { px(c, x, 1, C.w6); px(c, x, H - 2, C.w0); }
-    for (let y = 8; y < H - 7; y++) px(c, 99, y, y % 2 ? C.w4 : C.w1);
+    for (let y = 8; y < 57; y++) px(c, 99, y, y % 2 ? C.w4 : C.w1);
+    for (let x = 8; x < W - 7; x++) px(c, x, 59, x % 2 ? C.w4 : C.w1);
 
     const slot = (x, y, s) => {
       rect(c, x, y, s, s, C.w1);
@@ -46,9 +48,16 @@
       glow(c, x0 + 71, y0 + 21, 16, [C.w2, C.w3, C.w4], (x, y) => x > x0 + 56 && x < x0 + 85 && y > y0 + 6 && y < y0 + 35);
       result(x0 + 71, y0 + 21);
     };
-    const L = 'redstoneLamp', B = 'slab', A = 'andesiteAlloy', K = 'copperIngot';
+    const L = 'redstoneLamp', B = 'slab', A = 'andesiteAlloy', K = 'copperIngot', T = 'stick', O = 'whiteWool';
     recipe(7, 14, [[null, L, null], [B, B, B], [A, 'shaft', A]], (x, y) => turntable(c, x, y + 1, { rx: 12.5, ry: 5, lamp: [4, 7], wall: 3, filled: () => false, turn: loop(4) }));
     recipe(107, 14, [[null, K, null], [K, 'glass', K], [null, A, null]], (x, y) => { const s = glint(S.lens(), loop(2)); draw(c, s, Math.round(x - s.w / 2), Math.round(y - s.h / 2)); });
+    recipe(57, 72 - 1, [[T, T, T], [O, O, O], [T, T, T]], (x, y) => {
+      const s = S.screen();
+      draw(c, s, Math.round(x - s.w / 2), Math.round(y - s.h / 2) - 2);
+      // How many of them it makes
+      const six = S.six();
+      draw(c, six, x + 8, y + 6);
+    });
 
     frame(c, W, H, 3, C.ink, null);
   }, 48);

@@ -16,7 +16,7 @@ pages in [`src/`](src), and rendered with Chromium, so they stay crisp and can b
 | [`banner.png`](banner.png) | 1600 × 512 | The same banner, standing still |
 | [`how-it-works.gif`](how-it-works.gif) | 1600 × 464 | The four steps |
 | [`speed.gif`](speed.gif) | 1600 × 336 | From RPM to frames per second |
-| [`recipes.gif`](recipes.gif) | 1600 × 496 | Both crafting recipes |
+| [`recipes.gif`](recipes.gif) | 1600 × 944 | The crafting recipes |
 | [`footer.gif`](footer.gif) | 1600 × 208 | Closing banner |
 | [`headers/`](headers) | 1600 × 160 | Section headers |
 | [`badges/`](badges) | 80 px high | Download, loader, LTS and dependency badges. Show them at `height="40"` |
